@@ -1,7 +1,9 @@
 <template>
   <div class="w-full">
-    <div
-      class="border-2 border-dashed rounded-2xl p-8 text-center transition-all cursor-pointer shadow-sm"
+    <button
+      type="button"
+      :disabled="disabled"
+      class="w-full border-2 border-dashed rounded-2xl p-8 text-center transition-all cursor-pointer shadow-sm disabled:opacity-50"
       :class="{
         'border-opacity-100 bg-black/20': isDragging,
         'hover:border-opacity-60': !isDragging,
@@ -38,95 +40,76 @@
             : "MP3, WAV, FLAC, OGG, AAC supported"
         }}
       </p>
-    </div>
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from "vue";
-import { useAudioCoreStore } from "@/stores/audio-core.store";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
-import { basename } from "@tauri-apps/api/path";
 import type { CassetteTheme } from "@/types/retro/cassete.interface";
+import { useToast } from "@/composables/useToast";
 
 interface Props {
   theme: CassetteTheme;
+  disabled?: boolean;
 }
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  (e: "fileLoaded", filename: string): void;
+  (e: "fileSelected", path: string): void;
 }>();
-
-const audioStore = useAudioCoreStore();
-const { loadFileFromPath } = audioStore;
-
 const isDragging = ref(false);
-
-let unlistenEnter: (() => void) | null = null;
-let unlistenLeave: (() => void) | null = null;
-let unlistenDrop: (() => void) | null = null;
+const toast = useToast();
+const unlisteners: (() => void)[] = [];
+let disposed = false;
 
 const AUDIO_EXT = /\.(mp3|wav|m4a|flac|ogg|aac)$/i;
 
-function isAudioPath(path: string) {
-  return AUDIO_EXT.test(path);
-}
+function handlePickedPath(path: string) {
+  if (disposed || props.disabled || !AUDIO_EXT.test(path)) return;
 
-async function handlePickedPath(path: string) {
-  if (!isAudioPath(path)) return;
-
-  await loadFileFromPath(path);
-
-  try {
-    const filename = await basename(path);
-    emit("fileLoaded", filename);
-  } catch {
-    const filename = path.split(/[\\/]/).pop() ?? path;
-    emit("fileLoaded", filename);
-  }
+  emit("fileSelected", path);
 }
 
 async function openFileDialog() {
-  const picked = await openDialog({
-    title: "Select an audio file",
-    multiple: false,
-    filters: [
-      {
-        name: "Audio",
-        extensions: ["mp3", "wav", "m4a", "flac", "ogg", "aac"],
-      },
-    ],
-  });
-
-  if (typeof picked === "string") {
-    await handlePickedPath(picked);
+  try {
+    const picked = await openDialog({
+      title: "Select an audio file",
+      multiple: false,
+      filters: [{ name: "Audio", extensions: ["mp3", "wav", "m4a", "flac", "ogg", "aac"] }],
+    });
+    if (typeof picked === "string") handlePickedPath(picked);
+  } catch {
+    if (!disposed) toast.error("Could not open the file picker.");
   }
 }
 
-onMounted(async () => {
-  unlistenEnter = await listen(TauriEvent.DRAG_ENTER, () => {
+function trackListener(registration: Promise<() => void>) {
+  void registration.then((unlisten) => {
+    if (disposed) unlisten();
+    else unlisteners.push(unlisten);
+  }).catch((error) => console.error("Could not listen for dropped audio files:", error));
+}
+
+onMounted(() => {
+  trackListener(listen(TauriEvent.DRAG_ENTER, () => {
     isDragging.value = true;
-  });
-
-  unlistenLeave = await listen(TauriEvent.DRAG_LEAVE, () => {
+  }));
+  trackListener(listen(TauriEvent.DRAG_LEAVE, () => {
     isDragging.value = false;
-  });
-
-  unlistenDrop = await listen<string[]>(TauriEvent.DRAG_DROP, async (event) => {
+  }));
+  trackListener(listen<{ paths: string[] } | string[]>(TauriEvent.DRAG_DROP, ({ payload }) => {
     isDragging.value = false;
-    const paths = event.payload;
-    if (Array.isArray(paths) && paths.length > 0) {
-      await handlePickedPath(paths[0]);
-    }
-  });
+    const paths = Array.isArray(payload) ? payload : payload.paths;
+    if (typeof paths?.[0] === "string") handlePickedPath(paths[0]);
+  }));
 });
 
 onBeforeUnmount(() => {
-  unlistenEnter?.();
-  unlistenLeave?.();
-  unlistenDrop?.();
+  disposed = true;
+  unlisteners.forEach((unlisten) => unlisten());
 });
 </script>

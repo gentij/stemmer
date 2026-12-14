@@ -18,7 +18,7 @@
     <div class="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
       <button
         v-for="file in recentFiles"
-        :key="file.path"
+        :key="recentFileKey(file)"
         @click="$emit('fileSelected', file)"
         class="flex-shrink-0 px-4 py-2 rounded-lg border-2 transition-all hover:scale-105"
         :style="{
@@ -50,12 +50,13 @@
               stroke-linejoin="round"
             />
           </svg>
-          <span
-            class="text-sm font-mono truncate max-w-[200px]"
-            :style="{ color: theme.borderColor }"
-          >
-            {{ file.name }}
-          </span>
+          <div class="flex flex-col items-start text-left font-mono" :style="{ color: theme.borderColor }">
+            <span class="text-sm truncate max-w-[200px]">{{ file.name }}</span>
+            <span v-if="file.stems" class="text-xs opacity-80">
+              {{ file.range ? `${formatClockInput(file.range.startMs)} – ${formatClockInput(file.range.endMs)}` : "Whole track" }}
+              · {{ file.stems.length === 4 ? "All stems" : file.stems.map(({ stem }) => stem).join(", ") }}
+            </span>
+          </div>
         </div>
       </button>
     </div>
@@ -64,16 +65,19 @@
 
 <script setup lang="ts">
 import type { CassetteTheme } from "@/types/retro/cassete.interface";
+import type { RecentFile } from "@/composables/useRecentFiles";
+import { recentFileKey } from "@/composables/useRecentFiles";
+import { formatClockInput } from "@/lib/extraction-validation";
 
 interface Props {
   theme: CassetteTheme;
-  recentFiles: Array<{ path: string; name: string; outputPath?: string; processedAt: number }>;
+  recentFiles: RecentFile[];
 }
 
 defineProps<Props>();
 
 defineEmits<{
-  (e: "fileSelected", file: { path: string; outputPath?: string }): void;
+  (e: "fileSelected", file: RecentFile): void;
 }>();
 </script>
 

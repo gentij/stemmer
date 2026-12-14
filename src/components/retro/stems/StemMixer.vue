@@ -99,19 +99,17 @@ const props = withDefaults(defineProps<Props>(), {
 const stemsAudioStore = useStemsAudioStore();
 const { stems: stemsState, volumesLocked } = storeToRefs(stemsAudioStore);
 
-const stems = computed(() => [
-  { ...stemsState.value.vocals, volume: stemsState.value.vocals.volume * 100, color: "" },
-  { ...stemsState.value.drums, volume: stemsState.value.drums.volume * 100, color: "" },
-  { ...stemsState.value.bass, volume: stemsState.value.bass.volume * 100, color: "" },
-  { ...stemsState.value.other, volume: stemsState.value.other.volume * 100, color: "" },
-]);
+const stems = computed(() => stemsAudioStore.activeStemIds.map((id) => {
+  const stem = stemsState.value[id];
+  return { ...stem, volume: stem.volume * 100, color: "" };
+}));
 
 const stemKeys = computed(() => 
-  stems.value.map(stem => `${stem.id}-${stemsState.value[stem.id as keyof typeof stemsState.value]?.audio?.src || 'no-audio'}`)
+  stems.value.map(stem => `${stem.id}-${stem.audio?.src || 'no-audio'}`)
 );
 
 const allMuted = computed(() => {
-  return Object.values(stemsState.value).every((stem) => stem.muted);
+  return stems.value.length > 0 && stems.value.every((stem) => stem.muted);
 });
 
 function handleMuteAll() {

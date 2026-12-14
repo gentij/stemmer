@@ -16,18 +16,7 @@ export function useStemControls(options: StemControlsOptions) {
   const audioSrc = computed(() => stemData.value?.audio?.src || null);
 
   function setVolumeDirectly(volume: number) {
-    if (stemData.value?.audio) {
-      const clampedVolume = Math.max(0, Math.min(1, volume));
-      stemData.value.audio.volume = clampedVolume;
-
-      if (stemsAudioStore.volumesLocked) {
-        Object.values(stemsAudioStore.stems).forEach((otherStem) => {
-          if (otherStem.id !== stemId && otherStem.audio) {
-            otherStem.audio.volume = clampedVolume;
-          }
-        });
-      }
-    }
+    stemsAudioStore.setStemVolume(stemId, volume);
   }
 
   function setVolume(volume: number) {

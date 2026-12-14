@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:wayland": "env WAYLAND_DISPLAY= XDG_SESSION_TYPE=x11 WEBKIT_DISABLE_COMPOSITING_MODE=1 pnpm tauri dev",
     "build": "vue-tsc --noEmit && vite build",
+    "test:extraction": "node --experimental-strip-types --test \"scripts/extraction-*.test.ts\"",
     "preview": "vite preview",
     "tauri": "tauri"
   },

@@ -24,7 +24,7 @@
     </div>
 
     <div
-      v-if="showUpload"
+      v-if="showUpload && !audioPath"
       class="fixed top-48 left-1/2 -translate-x-1/2 z-40 w-full max-w-6xl px-4"
     >
       <RecentFilesStrip
@@ -61,7 +61,6 @@
         :progress="progress"
         :current-stage="currentStage"
         :current-stem="currentStem"
-        @cancel="handleCancelProcessing"
       />
 
       <Motion
@@ -77,54 +76,81 @@
           damping: 20,
         } : { duration: 0 }"
       >
-        <StemControl :theme="currentTheme" />
-        
+        <p v-if="result?.range" class="text-center text-white/80 font-mono">
+          Section {{ formatClockInput(result.range.startMs) }} – {{ formatClockInput(result.range.endMs) }}
+        </p>
+        <p v-if="isLoading" class="text-center text-white/80" role="status">Loading exported stems…</p>
+        <template v-else>
+          <p v-if="playbackError" class="text-center text-red-200" role="alert">{{ playbackError }}</p>
+          <StemControl :theme="currentTheme" />
+        </template>
         <div class="flex justify-center">
           <ProcessingActions :theme="currentTheme" :output-path="outputPath" />
         </div>
+        <div v-if="audioPath" class="flex justify-center">
+          <button
+            type="button"
+            class="rounded-lg border-2 px-4 py-2 font-mono text-sm"
+            :style="{ borderColor: currentTheme.controlBorder, color: currentTheme.borderColor }"
+            @click="handleSelectedPath(audioPath)"
+          >
+            Extract again from this track
+          </button>
+        </div>
       </Motion>
 
+      <div v-if="audioPath" v-show="showUpload" class="w-full max-w-3xl">
+        <ExtractionControls
+          :key="selectionKey"
+          :theme="currentTheme"
+          :track-name="currentTrack"
+          :duration-ms="durationMs"
+          :inspecting="inspecting"
+          :inspection-error="inspectionError"
+          :error-message="errorMessage"
+          :has-output-directory="settingsStore.hasValidOutputDirectory"
+          :disabled="isProcessing || recentOpening"
+          @inspect="inspectSelection"
+          @clear="selectTrack(null)"
+          @extract="extract"
+        />
+      </div>
       <div v-if="showUpload" class="w-full max-w-3xl">
         <FileUpload
           :theme="currentTheme"
-          @file-loaded="handleFileLoaded"
+          :disabled="recentOpening"
+          @file-selected="handleSelectedPath"
         />
       </div>
     </div>
-
-    <WindowDragDrop
-      :theme="currentTheme"
-      @file-dropped="handleDroppedFile"
-    />
 
     <AppFooter :theme="currentTheme" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, nextTick } from "vue";
+import { ref, watch, onBeforeUnmount } from "vue";
 import { storeToRefs } from "pinia";
 import { Motion } from "motion-v";
-import { basename } from "@tauri-apps/api/path";
 import CassettePlayer from "@/components/retro/cassette/Cassette.vue";
 import StemControl from "@/components/retro/stems/StemMixer.vue";
 import ThemeKnob from "@/components/retro/theme-knob/ThemeKnob.vue";
 import AppLogo from "@/components/retro/logo/AppLogo.vue";
 import FileUpload from "@/components/retro/upload/FileUpload.vue";
+import ExtractionControls from "@/components/retro/extraction/ExtractionControls.vue";
 import ProcessingIndicator from "@/components/retro/processing/ProcessingIndicator.vue";
 import ProcessingActions from "@/components/retro/actions/ProcessingActions.vue";
 import SynthwaveBg from "@/components/retro/background/Background.vue";
-import WindowDragDrop from "@/components/retro/drag-drop/WindowDragDrop.vue";
 import RecentFilesStrip from "@/components/retro/recent-files/RecentFilesStrip.vue";
 import AppFooter from "@/components/retro/footer/AppFooter.vue";
 import { useRetroCassetteTheme } from "@/composables/useRetroCassetteTheme";
 import { useAudioProcessing } from "@/composables/useAudioProcessing";
 import { useRecentFiles } from "@/composables/useRecentFiles";
+import type { RecentFile } from "@/composables/useRecentFiles";
 import { useRecentFileLoader } from "@/composables/useRecentFileLoader";
 import { useAudioCoreStore } from "@/stores/audio-core.store";
-import { useToast } from "@/composables/useToast";
 import { useSettingsStore } from "@/stores/settings.store";
-import { useSplitterToolStore } from "@/stores/splitter-tool.store";
+import { formatClockInput } from "@/lib/extraction-validation";
 
 const { currentTheme, retroCassetteThemes, selectTheme } =
   useRetroCassetteTheme();
@@ -140,77 +166,50 @@ const {
   currentStage,
   currentStem,
   outputPath,
-  handleFileLoaded,
-  initialize,
+  result,
+  errorMessage,
+  isLoading,
+  playbackError,
+  selectTrack,
+  inspectSelection,
+  extract,
+  durationMs,
+  inspecting,
+  inspectionError,
+  selectionKey,
 } = useAudioProcessing();
 
 const renderKey = ref(0);
 
 const audioStore = useAudioCoreStore();
-const { loadFileFromPath } = audioStore;
 const { audioPath } = storeToRefs(audioStore);
-const { recentFiles, addRecentFile } = useRecentFiles();
+const { recentFiles } = useRecentFiles();
 const { loadRecentFile } = useRecentFileLoader();
-const toast = useToast();
 const settingsStore = useSettingsStore();
 const { animationsEnabled } = storeToRefs(settingsStore);
-const splitterStore = useSplitterToolStore();
+const recentOpening = ref(false);
+let mounted = true;
+onBeforeUnmount(() => { mounted = false; });
 
-function handleCancelProcessing() {
-  splitterStore.cancel();
-  toast.info("Processing cancelled");
+function handleSelectedPath(path: string) {
+  if (isProcessing.value || recentOpening.value) return;
+  selectTrack(path);
 }
 
-async function handleDroppedFile(path: string) {
+async function handleRecentFileSelected(file: RecentFile) {
+  if (isProcessing.value || recentOpening.value) return;
+  recentOpening.value = true;
   try {
-    await loadFileFromPath(path);
-
-    try {
-      const filename = await basename(path);
-      handleFileLoaded(filename);
-    } catch {
-      const filename = path.split(/[\\/]/).pop() ?? path;
-      handleFileLoaded(filename);
-    }
-  } catch (error) {
-    toast.error('Failed to load audio file. Please try again.');
+    await loadRecentFile(file, () => mounted);
+  } finally {
+    recentOpening.value = false;
   }
 }
 
-async function handleRecentFileSelected(file: { path: string; outputPath?: string }) {
-  const success = await loadRecentFile(file);
-  if (success) {
-    await nextTick();
-    renderKey.value++;
-    try {
-      const filename = await basename(file.path);
-      handleFileLoaded(filename);
-    } catch {
-      const filename = file.path.split(/[\\/]/).pop() ?? file.path;
-      handleFileLoaded(filename);
-    }
-  }
-}
-
-watch(() => status.value, async (newStatus) => {
+watch(status, (newStatus) => {
   if (newStatus === "processing" || newStatus === "finished") {
     renderKey.value++;
   }
-
-  if (newStatus === "finished" && audioPath.value && outputPath.value) {
-    const currentPath = audioPath.value;
-    try {
-      const filename = await basename(currentPath);
-      addRecentFile(currentPath, filename, outputPath.value);
-    } catch {
-      const filename = currentPath.split(/[\\/]/).pop() ?? currentPath;
-      addRecentFile(currentPath, filename, outputPath.value);
-    }
-  }
-});
-
-onMounted(async () => {
-  await initialize();
 });
 </script>
 

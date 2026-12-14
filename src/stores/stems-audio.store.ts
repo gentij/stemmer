@@ -1,347 +1,251 @@
 import { defineStore } from "pinia";
-import { useSplitterToolStore } from "./splitter-tool.store";
-import { useAudioCoreStore } from "./audio-core.store";
-import { useSettingsStore } from "./settings.store";
-import { join, basename } from "@tauri-apps/api/path";
 import { readFile } from "@tauri-apps/plugin-fs";
+import type { StemExport, StemId } from "@/types/extraction";
 
 interface StemAudio {
-  id: string;
+  id: StemId;
   name: string;
   audio: HTMLAudioElement | null;
   volume: number;
   muted: boolean;
   blobUrl: string | null;
-  handlers?: {
+  handlers: {
     loadedmetadata?: () => void;
     timeupdate?: () => void;
     ended?: () => void;
   };
 }
 
+const STEM_NAMES: Record<StemId, string> = {
+  vocals: "Vocals",
+  drums: "Drums",
+  bass: "Bass",
+  other: "Other",
+};
+
+const DEFAULT_VOLUMES: Record<StemId, number> = {
+  vocals: 0.8,
+  drums: 0.7,
+  bass: 0.75,
+  other: 0.65,
+};
+
+function makeStem(id: StemId): StemAudio {
+  return {
+    id,
+    name: STEM_NAMES[id],
+    audio: null,
+    volume: DEFAULT_VOLUMES[id],
+    muted: false,
+    blobUrl: null,
+    handlers: {},
+  };
+}
+
 export const useStemsAudioStore = defineStore("stemsAudio", {
   state: () => ({
     stems: {
-      vocals: {
-        id: "vocals",
-        name: "Vocals",
-        audio: null,
-        volume: 0.8,
-        muted: false,
-        blobUrl: null,
-      } as StemAudio,
-      drums: {
-        id: "drums",
-        name: "Drums",
-        audio: null,
-        volume: 0.7,
-        muted: false,
-        blobUrl: null,
-      } as StemAudio,
-      bass: {
-        id: "bass",
-        name: "Bass",
-        audio: null,
-        volume: 0.75,
-        muted: false,
-        blobUrl: null,
-      } as StemAudio,
-      other: {
-        id: "other",
-        name: "Other",
-        audio: null,
-        volume: 0.65,
-        muted: false,
-        blobUrl: null,
-      } as StemAudio,
-    },
+      vocals: makeStem("vocals"),
+      drums: makeStem("drums"),
+      bass: makeStem("bass"),
+      other: makeStem("other"),
+    } as Record<StemId, StemAudio>,
+    activeStemIds: [] as StemId[],
     isPlaying: false,
+    isStarting: false,
     isLoading: false,
     duration: 0,
     currentTime: 0,
-    audioContext: null as AudioContext | null,
-    startTime: 0, 
     pauseTime: 0,
     volumesLocked: false,
+    loadGeneration: 0,
+    playbackGeneration: 0,
+    loadKey: "",
+    playbackError: "",
   }),
 
   getters: {
-    allStemsLoaded: (state) => {
-      return Object.values(state.stems).every((stem) => stem.audio !== null);
-    },
+    allStemsLoaded: (state) =>
+      state.activeStemIds.length > 0 &&
+      state.activeStemIds.every((id) => state.stems[id].audio !== null),
+    activeStems: (state) => state.activeStemIds.map((id) => state.stems[id]),
   },
 
   actions: {
-    async loadStems() {
-      const splitterStore = useSplitterToolStore();
-      const audioStore = useAudioCoreStore();
-      let outputPath = splitterStore.outputPath;
-
-      if (!outputPath) return;
-
+    async loadStems(exports: StemExport[]): Promise<boolean> {
+      const key = JSON.stringify(exports.map(({ stem, path }) => [stem, path]));
+      if (this.loadKey === key && this.isLoading) return false;
+      if (this.loadKey === key && this.allStemsLoaded && !this.playbackError) return true;
       this.reset();
-
-      if (audioStore.audioPath) {
-        const inputFileName = await basename(audioStore.audioPath);
-        const inputFileStem = inputFileName.replace(/\.[^/.]+$/, "");
-        const outputDirName = outputPath ? await basename(outputPath) : null;
-
-        if (inputFileStem && outputDirName && inputFileStem !== outputDirName) {
-          const settingsStore = useSettingsStore();
-          const baseOutputDir = settingsStore.outputDirectory;
-          const correctedOutputPath = await join(baseOutputDir, inputFileStem);
-          outputPath = correctedOutputPath;
-        }
-      }
-
+      const generation = this.loadGeneration;
+      this.loadKey = key;
       this.isLoading = true;
-
-      if (!this.audioContext) {
-        this.audioContext = new AudioContext();
-      }
-
       try {
-        const songName = await basename(outputPath);
-
-        for (const stemId of Object.keys(this.stems) as Array<
-          keyof typeof this.stems
-        >) {
-          const stemFileName = `${songName}_${stemId}.wav`;
-          const stemPath = await join(outputPath, stemFileName);
-
+        for (const entry of exports) {
+          const stem = this.stems[entry.stem];
+          let url: string | undefined;
           try {
-            const fileData = await readFile(stemPath); 
-
-            const blob = new Blob([fileData], { type: "audio/wav" });
-            const audioUrl = URL.createObjectURL(blob);
-
+            const fileData = await readFile(entry.path);
+            if (generation !== this.loadGeneration) return false;
+            url = URL.createObjectURL(new Blob([fileData], { type: "audio/wav" }));
             const audio = new Audio();
-            audio.src = audioUrl;
-            audio.volume = this.stems[stemId].volume;
-            audio.muted = this.stems[stemId].muted;
-
-            this.stems[stemId].blobUrl = audioUrl;
-            this.stems[stemId].handlers = {};
-
+            audio.volume = stem.volume;
+            audio.muted = stem.muted;
             const onLoadedMetadata = () => {
-              if (this.duration === 0 || audio.duration > this.duration) {
-                this.duration = audio.duration;
+              if (generation === this.loadGeneration && Number.isFinite(audio.duration)) {
+                this.duration = Math.max(this.duration, audio.duration);
               }
             };
             audio.addEventListener("loadedmetadata", onLoadedMetadata);
-            this.stems[stemId].handlers!.loadedmetadata = onLoadedMetadata;
-
-            if (stemId === "vocals") {
-              const onTimeUpdate = () => {
-                if (this.isPlaying) {
-                  this.currentTime = audio.currentTime;
-                }
-              };
-              audio.addEventListener("timeupdate", onTimeUpdate);
-              this.stems[stemId].handlers!.timeupdate = onTimeUpdate;
-
-              const onEnded = () => {
-                this.isPlaying = false;
-              };
-              audio.addEventListener("ended", onEnded);
-              this.stems[stemId].handlers!.ended = onEnded;
-            }
-
-            this.stems[stemId].audio = audio;
+            audio.src = url;
+            stem.blobUrl = url;
+            stem.audio = audio;
+            stem.handlers = { loadedmetadata: onLoadedMetadata };
+            this.activeStemIds.push(entry.stem);
           } catch (error) {
-            console.error(`Failed to load stem ${stemId}:`, error);
+            if (url) URL.revokeObjectURL(url);
+            console.error(`Failed to load stem ${entry.stem}:`, error);
           }
+          if (generation !== this.loadGeneration) return false;
         }
-
-        this.isLoading = false;
-      } catch (error) {
-        console.error("Failed to load stems:", error);
-        this.isLoading = false;
+      } finally {
+        if (generation === this.loadGeneration) this.isLoading = false;
       }
+      if (generation !== this.loadGeneration) return false;
+      const clockId = this.activeStemIds[0];
+      if (clockId) {
+        const clock = this.stems[clockId];
+        const audio = clock.audio!;
+        const onTimeUpdate = () => {
+          if (generation === this.loadGeneration && this.isPlaying) this.currentTime = audio.currentTime;
+        };
+        const onEnded = () => {
+          if (generation === this.loadGeneration) {
+            this.playbackGeneration++;
+            this.currentTime = this.duration;
+            this.pauseTime = 0;
+            this.isStarting = false;
+            this.isPlaying = false;
+            this.activeStems.forEach((item) => item.audio?.pause());
+          }
+        };
+        audio.addEventListener("timeupdate", onTimeUpdate);
+        audio.addEventListener("ended", onEnded);
+        clock.handlers.timeupdate = onTimeUpdate;
+        clock.handlers.ended = onEnded;
+      }
+      const complete = this.activeStemIds.length === exports.length && exports.length > 0;
+      if (!complete) this.playbackError = "Could not load all exported stems. Check that the WAV files are still in the output folder.";
+      return complete;
     },
 
     async play() {
-      if (!this.allStemsLoaded || !this.audioContext) return;
-
-      if (this.audioContext.state === 'suspended') {
-        await this.audioContext.resume();
-      }
-
-      const targetTime = this.pauseTime;
-      
-      const audioElements = Object.values(this.stems)
-        .map(stem => stem.audio)
-        .filter(audio => audio !== null) as HTMLAudioElement[];
-
-      audioElements.forEach(audio => {
-        audio.currentTime = targetTime;
-      });
-
-      await Promise.all(audioElements.map(audio => {
-        return new Promise<void>((resolve) => {
-          if (audio.readyState >= 3) {
-            resolve();
-            return;
-          }
-          
-          const onCanPlay = () => {
-            audio.removeEventListener('canplay', onCanPlay);
-            resolve();
-          };
-          audio.addEventListener('canplay', onCanPlay);
-          
-          setTimeout(() => {
-            audio.removeEventListener('canplay', onCanPlay);
-            resolve();
-          }, 1000);
-        });
-      }));
-
-      const playPromises = audioElements.map(audio => 
-        audio.play().catch(e => {
-          console.error('Play failed:', e);
-          // throw e;
-        })
-      );
-
+      if (this.isLoading || !this.allStemsLoaded) return;
+      const playbackGeneration = ++this.playbackGeneration;
+      this.isStarting = true;
+      const audioElements = this.activeStems.map((stem) => stem.audio!);
+      const targetTime = Math.max(0, Math.min(this.pauseTime, this.duration || Infinity));
       try {
-        await Promise.all(playPromises);
-        this.startTime = this.audioContext.currentTime - targetTime;
+        audioElements.forEach((audio) => {
+          audio.currentTime = targetTime;
+        });
+        await Promise.all(audioElements.map((audio) => audio.play()));
+        if (playbackGeneration !== this.playbackGeneration) return;
         this.isPlaying = true;
       } catch (error) {
-        console.error('Failed to start playback:', error);
+        if (playbackGeneration !== this.playbackGeneration) return;
+        audioElements.forEach((audio) => audio.pause());
         this.isPlaying = false;
-        audioElements.forEach(audio => audio.pause());
+        this.playbackError = "Could not play the exported stems.";
+        console.error("Failed to start playback:", error);
+      } finally {
+        if (playbackGeneration === this.playbackGeneration) this.isStarting = false;
       }
     },
 
     pause() {
-      if (!this.allStemsLoaded) return;
-
-      if (this.isPlaying) {
-        this.pauseTime = this.currentTime;
-      }
-
-      Object.values(this.stems).forEach((stem) => {
-        stem.audio?.pause();
-      });
+      this.playbackGeneration++;
+      if (this.isPlaying) this.pauseTime = this.currentTime;
+      this.activeStems.forEach((stem) => stem.audio?.pause());
       this.isPlaying = false;
+      this.isStarting = false;
     },
 
     togglePlayPause() {
-      if (this.isPlaying) {
-        this.pause();
-      } else {
-        this.play();
-      }
+      return this.isPlaying || this.isStarting ? this.pause() : this.play();
     },
 
     seek(time: number) {
-      if (!this.allStemsLoaded) return;
-
-      const clampedTime = Math.max(0, Math.min(time, this.duration));
-      const wasPlaying = this.isPlaying;
-
-      if (wasPlaying) {
-        this.pause();
-      }
-      
-      this.pauseTime = clampedTime;
-      this.currentTime = clampedTime;
-
-      Object.values(this.stems).forEach((stem) => {
-        if (stem.audio) {
-          stem.audio.currentTime = clampedTime;
-        }
+      if (this.isLoading || !this.allStemsLoaded || !Number.isFinite(time)) return;
+      const clamped = Math.max(0, Math.min(time, this.duration));
+      const wasPlaying = this.isPlaying || this.isStarting;
+      if (wasPlaying) this.pause();
+      this.pauseTime = clamped;
+      this.currentTime = clamped;
+      this.activeStems.forEach((stem) => {
+        if (stem.audio) stem.audio.currentTime = clamped;
       });
-
-      if (wasPlaying) {
-        setTimeout(() => this.play(), 20);
-      }
+      if (wasPlaying) void this.play();
     },
 
-    skipForward(seconds = 10) {
-      this.seek(this.currentTime + seconds);
-    },
-
-    skipBackward(seconds = 10) {
-      this.seek(this.currentTime - seconds);
-    },
+    skipForward(seconds = 10) { this.seek(this.currentTime + seconds); },
+    skipBackward(seconds = 10) { this.seek(this.currentTime - seconds); },
 
     setStemVolume(stemId: string, volume: number) {
-      const stem = this.stems[stemId as keyof typeof this.stems];
-      if (stem && stem.audio) {
-        const clampedVolume = Math.max(0, Math.min(1, volume));
-        stem.volume = clampedVolume;
-        stem.audio.volume = clampedVolume;
-
-        if (this.volumesLocked) {
-          Object.keys(this.stems).forEach((id) => {
-            if (id !== stemId) {
-              const otherStem = this.stems[id as keyof typeof this.stems];
-              if (otherStem) {
-                otherStem.volume = clampedVolume;
-                if (otherStem.audio) {
-                  otherStem.audio.volume = clampedVolume;
-                }
-              }
-            }
-          });
-        }
-      }
+      const stem = this.stems[stemId as StemId];
+      if (!stem || !this.activeStemIds.includes(stem.id)) return;
+      const value = Math.max(0, Math.min(1, volume));
+      const targets = this.volumesLocked ? this.activeStems : [stem];
+      targets.forEach((target) => {
+        target.volume = value;
+        if (target.audio) target.audio.volume = value;
+      });
     },
 
     setStemMuted(stemId: string, muted: boolean) {
-      const stem = this.stems[stemId as keyof typeof this.stems];
-      if (stem && stem.audio) {
-        stem.muted = muted;
-        stem.audio.muted = muted;
-      }
+      const stem = this.stems[stemId as StemId];
+      if (!stem || !this.activeStemIds.includes(stem.id)) return;
+      stem.muted = muted;
+      if (stem.audio) stem.audio.muted = muted;
     },
 
     toggleMuteAll() {
-      const allMuted = Object.values(this.stems).every((stem) => stem.muted);
-      const newMutedState = !allMuted;
-
-      Object.values(this.stems).forEach((stem) => {
-        if (stem.audio) {
-          stem.muted = newMutedState;
-          stem.audio.muted = newMutedState;
-        }
+      if (!this.activeStemIds.length) return;
+      const muted = this.activeStems.every((stem) => stem.muted);
+      this.activeStems.forEach((stem) => {
+        stem.muted = !muted;
+        if (stem.audio) stem.audio.muted = !muted;
       });
     },
 
-    toggleVolumesLocked() {
-      this.volumesLocked = !this.volumesLocked;
-    },
+    toggleVolumesLocked() { this.volumesLocked = !this.volumesLocked; },
 
     reset() {
+      this.loadGeneration++;
       Object.values(this.stems).forEach((stem) => {
         if (stem.audio) {
           stem.audio.pause();
-          if (stem.handlers) {
-            if (stem.handlers.loadedmetadata) stem.audio.removeEventListener("loadedmetadata", stem.handlers.loadedmetadata);
-            if (stem.handlers.timeupdate) stem.audio.removeEventListener("timeupdate", stem.handlers.timeupdate);
-            if (stem.handlers.ended) stem.audio.removeEventListener("ended", stem.handlers.ended);
+          for (const [event, handler] of Object.entries(stem.handlers)) {
+            if (handler) stem.audio.removeEventListener(event, handler);
           }
-          stem.audio.src = "";
+          stem.audio.removeAttribute("src");
           stem.audio.load();
-          stem.audio = null;
         }
-
-        if (stem.blobUrl) {
-          URL.revokeObjectURL(stem.blobUrl);
-          stem.blobUrl = null;
-        }
+        if (stem.blobUrl) URL.revokeObjectURL(stem.blobUrl);
+        stem.audio = null;
+        stem.blobUrl = null;
         stem.handlers = {};
       });
-
+      this.activeStemIds = [];
+      this.playbackGeneration++;
       this.isPlaying = false;
+      this.isStarting = false;
       this.isLoading = false;
+      this.loadKey = "";
+      this.playbackError = "";
       this.duration = 0;
       this.currentTime = 0;
       this.pauseTime = 0;
-      this.startTime = 0;
     },
   },
 });

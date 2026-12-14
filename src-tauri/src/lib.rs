@@ -89,7 +89,10 @@ pub fn run() {
                 }
             });
         })
-        .invoke_handler(tauri::generate_handler![commands::split_stems])
+        .invoke_handler(tauri::generate_handler![
+            commands::extract_stems,
+            commands::inspect_track
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

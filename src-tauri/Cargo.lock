@@ -4214,8 +4214,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 [[package]]
 name = "stem-splitter-core"
 version = "1.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eda16c007d5a886ece675b024e79e8f0afde6f65972cfe16609e3d21dd4a0664"
+source = "git+https://github.com/gentij/stem-splitter-core.git?rev=f50b6df7586c2b0c06b1f325863cff7fca665504#f50b6df7586c2b0c06b1f325863cff7fca665504"
 dependencies = [
  "anyhow",
  "approx",
