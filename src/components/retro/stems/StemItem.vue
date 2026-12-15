@@ -10,10 +10,10 @@
       damping: 20,
       delay: stemIndex * 0.1
     } : { duration: 0 }"
-    class="flex flex-col gap-3 p-4 rounded-2xl border-2 relative z-10"
+    class="channel-strip"
     :style="{
       borderColor: stemColor,
-      backgroundColor: 'rgba(13, 13, 13, 0.8)',
+      backgroundColor: 'rgba(13, 13, 13, 0.78)',
     }"
   >
     <StemWaveform
@@ -24,7 +24,7 @@
       :audio-src="audioSrc"
       :color="stemColor"
       :theme="props.theme"
-      :height="70"
+      :height="46"
     />
 
     <div class="flex items-center gap-4">
@@ -98,3 +98,19 @@ function handleMuteToggle() {
   toggleMute();
 }
 </script>
+
+<style scoped>
+.channel-strip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px;
+  overflow: hidden;
+  border: 1px solid v-bind(stemColor);
+  border-radius: 4px;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.34), 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+</style>

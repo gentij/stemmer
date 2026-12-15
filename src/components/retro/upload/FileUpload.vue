@@ -3,7 +3,7 @@
     <button
       type="button"
       :disabled="disabled"
-      class="w-full border-2 border-dashed rounded-2xl p-8 text-center transition-all cursor-pointer shadow-sm disabled:opacity-50"
+      class="w-full flex items-center justify-center gap-2 border rounded-md bg-white/5 hover:bg-white/10 p-2.5 text-left transition-colors cursor-pointer disabled:opacity-50"
       :class="{
         'border-opacity-100 bg-black/20': isDragging,
         'hover:border-opacity-60': !isDragging,
@@ -14,7 +14,7 @@
       @click="openFileDialog"
     >
       <svg
-        class="w-12 h-12 mx-auto mb-4 transition-opacity"
+        class="w-6 h-6 shrink-0 transition-opacity"
         :class="isDragging ? 'opacity-100' : 'opacity-50'"
         :style="{ color: theme.controlBorder }"
         viewBox="0 0 24 24"
@@ -26,20 +26,14 @@
           :fill="theme.controlBorder"
         />
       </svg>
-      <p class="text-white/70 text-sm md:text-base mb-2">
-        {{
-          isDragging
-            ? "Drop your audio file here"
-            : "Click to upload or drag & drop"
-        }}
-      </p>
-      <p class="text-white/50 text-xs">
-        {{
-          isDragging
-            ? "Release to upload"
-            : "MP3, WAV, FLAC, OGG, AAC supported"
-        }}
-      </p>
+      <span>
+        <span class="block text-white text-sm font-medium">
+          {{ isDragging ? "Drop to load audio" : replacement ? "Change audio file" : "Load audio file" }}
+        </span>
+        <span v-if="!replacement && !isDragging" class="block text-white/70 text-xs">
+          or drop an audio file here
+        </span>
+      </span>
     </button>
   </div>
 </template>
@@ -54,6 +48,7 @@ import { useToast } from "@/composables/useToast";
 interface Props {
   theme: CassetteTheme;
   disabled?: boolean;
+  replacement?: boolean;
 }
 
 const props = defineProps<Props>();

@@ -1,11 +1,16 @@
 <template>
-  <div class="flex flex-col items-center gap-8 md:gap-12 w-full">
+  <div class="flex flex-col items-center gap-3 w-full">
     <CassetteBody
       :theme="props.theme"
       :is-playing="isPlaying"
       :gradient-id="uniqueId"
       :track-name="props.trackName"
       :is-skipping="isSkipping"
+    />
+    <CassetteControls
+      v-if="transport"
+      :is-playing="isPlaying"
+      :disabled="transportDisabled"
       @toggle="togglePlay"
       @back="skipBackward"
       @forward="skipForward"
@@ -22,11 +27,14 @@ import { useStemsAudioStore } from "@/stores/stems-audio.store";
 import { useSplitterToolStore } from "@/stores/splitter-tool.store";
 import { useSettingsStore } from "@/stores/settings.store";
 import CassetteBody from "./CassetteBody.vue";
+import CassetteControls from "./CassetteControls.vue";
 import tapeInsertSound from "@/assets/sounds/tape-recorder-start.wav";
 
 interface Props {
   theme?: CassetteTheme;
   trackName?: string;
+  transport?: boolean;
+  transportDisabled?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {

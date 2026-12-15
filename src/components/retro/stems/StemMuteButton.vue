@@ -2,11 +2,13 @@
   <Motion
     as="button"
     @click="$emit('toggle')"
-    class="relative rounded-full flex items-center justify-center"
+    class="mute-button"
     :style="{ 
       backgroundColor: muted ? 'rgba(255, 255, 255, 0.1)' : color,
-      width: '44px',
-      height: '44px'
+      width: '34px',
+      height: '34px',
+      border: `1px solid ${color}`,
+      boxShadow: `inset 0 1px rgba(255,255,255,.3), 0 2px 0 rgba(0,0,0,.7)`,
     }"
     :aria-label="`${muted ? 'Unmute' : 'Mute'} ${name}`"
     :whileHover="{ scale: 1.1 }"
@@ -67,3 +69,21 @@ defineProps<{ name: string; muted: boolean; color: string }>();
 
 defineEmits<{ (e: "toggle"): void }>();
 </script>
+
+<style scoped>
+.mute-button {
+  flex: 0 0 34px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.mute-button:hover,
+.mute-button:focus-visible {
+  filter: brightness(1.2);
+}
+
+.mute-button:active {
+  transform: translateY(1px);
+}
+</style>

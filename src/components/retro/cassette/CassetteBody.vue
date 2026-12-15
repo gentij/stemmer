@@ -29,9 +29,6 @@
         :theme="theme"
         :is-playing="isPlaying"
         :is-skipping="isSkipping"
-        @toggle="$emit('toggle')"
-        @back="$emit('back')"
-        @forward="$emit('forward')"
       />
     </div>
 
@@ -54,6 +51,7 @@
 
     <!-- Light Reflection Sweep -->
     <Motion
+      v-if="animationsEnabled"
       class="absolute inset-0 pointer-events-none z-10"
       :animate="{
         x: ['-50%', '150%'],
@@ -100,8 +98,6 @@ const props = defineProps<{
   trackName: string;
   isSkipping?: boolean;
 }>();
-
-defineEmits<{ (e: "toggle"): void; (e: "back"): void; (e: "forward"): void }>();
 
 import { useSettingsStore } from "@/stores/settings.store";
 import { storeToRefs } from "pinia";
