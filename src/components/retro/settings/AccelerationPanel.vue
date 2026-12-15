@@ -1,145 +1,71 @@
+<template>
+  <div class="routing">
+    <fieldset class="routing-keys">
+      <legend class="sr-only">Acceleration mode</legend>
+      <label v-for="mode in modes" :key="mode.value">
+        <input
+          type="radio"
+          class="sr-only"
+          name="acceleration-mode"
+          :value="mode.value"
+          :checked="accelerationMode === mode.value"
+          @change="$emit('accelerationModeChange', mode.value)"
+        />
+        {{ mode.label }}
+      </label>
+    </fieldset>
+    <p>{{ modes.find(({ value }) => value === accelerationMode)?.hint }}</p>
+    <div v-if="accelerationMode === 'provider'" class="provider">
+      <label for="preferred-provider">Preferred provider</label>
+      <select
+        id="preferred-provider"
+        :value="preferredProvider"
+        aria-describedby="provider-hint"
+        @change="$emit('preferredProviderChange', ($event.target as HTMLSelectElement).value as PreferredProvider)"
+      >
+        <option v-for="item in providerOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
+      </select>
+      <small id="provider-hint">{{ providerOptions.find(({ value }) => value === preferredProvider)?.hint }}</small>
+    </div>
+    <p>Changes apply to the next extraction.</p>
+  </div>
+</template>
+
 <script setup lang="ts">
-import { Cpu, Gauge, Zap } from "lucide-vue-next";
-import type { CassetteTheme } from "@/types/retro/cassete.interface";
 import type { AccelerationMode, PreferredProvider } from "@/stores/settings.store";
 
-interface ProviderOption {
-  value: PreferredProvider;
-  label: string;
-  hint: string;
-}
-
-interface Props {
-  theme: CassetteTheme;
+defineProps<{
   accelerationMode: AccelerationMode;
   preferredProvider: PreferredProvider;
-  providerOptions: ProviderOption[];
-}
-
-defineProps<Props>();
+  providerOptions: { value: PreferredProvider; label: string; hint: string }[];
+}>();
 
 defineEmits<{
   (e: "accelerationModeChange", value: AccelerationMode): void;
   (e: "preferredProviderChange", value: PreferredProvider): void;
 }>();
 
-const modeCards: Array<{
-  value: AccelerationMode;
-  title: string;
-  description: string;
-  icon: typeof Gauge;
-}> = [
-  {
-    value: "auto",
-    title: "AUTO",
-    description: "Recommended. Stemmer picks the best available acceleration path.",
-    icon: Gauge,
-  },
-  {
-    value: "cpu",
-    title: "CPU ONLY",
-    description: "Most stable option. Disables GPU/provider acceleration.",
-    icon: Cpu,
-  },
-  {
-    value: "provider",
-    title: "PREFERRED PROVIDER",
-    description: "Force one acceleration backend for comparison or debugging.",
-    icon: Zap,
-  },
+const modes: { value: AccelerationMode; label: string; hint: string }[] = [
+  { value: "auto", label: "Auto", hint: "Recommended. Stemmer chooses the best available backend." },
+  { value: "cpu", label: "CPU only", hint: "Runs separation on the CPU without hardware acceleration." },
+  { value: "provider", label: "Preferred provider", hint: "Request a specific backend for the next extraction." },
 ];
 </script>
 
-<template>
-  <div
-    class="rounded-xl border-2 p-6"
-    :style="{
-      borderColor: theme.windowStroke,
-      backgroundColor: theme.windowBg,
-    }"
-  >
-    <div
-      class="text-sm font-mono uppercase tracking-wider mb-6"
-      :style="{ color: theme.tapeAccent }"
-    >
-      ACCELERATION
-    </div>
-
-    <div class="space-y-4">
-      <button
-        v-for="mode in modeCards"
-        :key="mode.value"
-        @click="$emit('accelerationModeChange', mode.value)"
-        class="w-full rounded-xl border p-4 text-left transition-all hover:scale-[1.01] focus:outline-none"
-        :style="{
-          borderColor: accelerationMode === mode.value ? theme.borderColor : theme.controlBorder,
-          backgroundColor: accelerationMode === mode.value ? `${theme.borderColor}18` : theme.controlBg,
-        }"
-      >
-        <div class="flex items-start gap-3">
-          <component
-            :is="mode.icon"
-            class="h-5 w-5 mt-0.5 flex-shrink-0"
-            :style="{ color: accelerationMode === mode.value ? theme.tapeAccent : theme.borderColor }"
-          />
-          <div class="flex-1 min-w-0">
-            <div class="font-mono text-sm font-medium mb-1" :style="{ color: theme.tapeAccent }">
-              {{ mode.title }}
-            </div>
-            <div class="text-xs font-mono opacity-70" :style="{ color: theme.borderColor }">
-              {{ mode.description }}
-            </div>
-          </div>
-        </div>
-      </button>
-
-      <div
-        v-if="accelerationMode === 'provider'"
-        class="rounded-xl border p-4 space-y-3"
-        :style="{
-          borderColor: theme.controlBorder,
-          backgroundColor: theme.controlBg,
-        }"
-      >
-        <div class="font-mono text-xs uppercase tracking-wider" :style="{ color: theme.tapeAccent }">
-          Preferred Provider
-        </div>
-        <select
-          :value="preferredProvider"
-          @change="$emit('preferredProviderChange', ($event.target as HTMLSelectElement).value as PreferredProvider)"
-          class="w-full rounded-lg border px-3 py-3 font-mono text-xs bg-transparent focus:outline-none"
-          :style="{
-            borderColor: theme.borderColor,
-            color: theme.tapeAccent,
-          }"
-        >
-          <option
-            v-for="provider in providerOptions"
-            :key="provider.value"
-            :value="provider.value"
-          >
-            {{ provider.label }}
-          </option>
-        </select>
-        <p class="text-xs font-mono opacity-70" :style="{ color: theme.borderColor }">
-          {{ providerOptions.find((provider) => provider.value === preferredProvider)?.hint }}
-        </p>
-      </div>
-
-      <div
-        class="rounded-lg border p-4"
-        :style="{
-          borderColor: theme.infoBorder,
-          backgroundColor: theme.infoBg,
-        }"
-      >
-        <div class="font-mono text-xs font-medium mb-2" :style="{ color: theme.tapeAccent }">
-          RESTART REQUIRED
-        </div>
-        <p class="text-xs font-mono opacity-70" :style="{ color: theme.borderColor }">
-          Acceleration changes are saved immediately, but you need to restart Stemmer before the next split for them to take effect.
-        </p>
-      </div>
-    </div>
-  </div>
-</template>
+<style scoped>
+.routing { display: grid; gap: 9px; font: .74rem/1.45 ui-monospace, monospace; }
+.routing p, .provider small { color: var(--deck-muted); }
+.routing-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.routing-keys label, select {
+  padding: 7px;
+  border: 1px solid var(--deck-edge);
+  border-radius: 3px;
+  color: var(--deck-ink);
+  background: var(--deck-well);
+}
+.routing-keys label { display: grid; place-items: center; text-align: center; cursor: pointer; }
+.routing-keys label:has(:checked) { border-color: var(--deck-accent); color: var(--deck-accent); background: var(--deck-key); }
+.routing-keys label:has(:focus-visible), select:focus-visible { outline: 2px solid var(--deck-accent); outline-offset: 2px; }
+.provider { display: grid; gap: 5px; }
+select { color-scheme: dark; }
+</style>
