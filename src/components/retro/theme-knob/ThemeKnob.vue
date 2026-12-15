@@ -32,19 +32,18 @@
     </div>
     
     <div
-      class="px-2 py-1 border rounded-md flex items-center justify-center"
-      :class="compact ? 'hidden sm:flex' : 'mt-2 w-full'"
+      class="theme-readout px-2 py-1 border rounded-md place-items-center text-xs font-mono font-medium text-center whitespace-nowrap"
+      :class="compact ? 'hidden sm:grid' : 'grid mt-2 w-full'"
+      aria-hidden="true"
       :style="{
         borderColor: currentTheme?.infoBorder || '#251248',
         backgroundColor: currentTheme?.infoBg || '#0D0D0D',
+        color: currentTheme?.tapeAccent || '#F6C2FF',
       }"
     >
-      <span
-        class="text-xs font-mono font-medium text-center whitespace-nowrap"
-        :style="{ color: currentTheme?.tapeAccent || '#F6C2FF' }"
-      >
-        {{ currentThemeName }}
-      </span>
+      <!-- Let the widest name size the readout without moving the knob while turning it. -->
+      <span v-for="theme in themes" :key="theme.id" class="theme-label-measure">{{ theme.name }}</span>
+      <span>{{ currentThemeName }}</span>
     </div>
   </div>
 </template>
@@ -224,3 +223,8 @@ const markerStyle = computed(() => {
   };
 });
 </script>
+
+<style scoped>
+.theme-readout > span { grid-area: 1 / 1; }
+.theme-label-measure { visibility: hidden; }
+</style>
