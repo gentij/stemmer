@@ -1,13 +1,5 @@
 <template>
-  <main
-    class="chassis retro-deck"
-    :style="{
-      '--deck-accent': currentTheme.tapeAccent,
-      '--deck-trim': currentTheme.borderColor,
-      '--deck-light': currentTheme.tapeColor,
-      '--deck-housing': currentTheme.housingColor,
-    }"
-  >
+  <main class="chassis">
     <header class="deck-header">
       <div class="deck-brand">
         <p>ST–04 / CASSETTE WORKSTATION</p>

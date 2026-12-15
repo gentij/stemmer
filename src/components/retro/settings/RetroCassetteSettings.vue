@@ -18,7 +18,7 @@ const settingsStore = useSettingsStore();
 const { outputDirectory, animationsEnabled, soundEnabled, accelerationMode, preferredProvider } = storeToRefs(settingsStore);
 const { setOutputDirectory, setAnimationsEnabled, setSoundEnabled, setAccelerationMode, setPreferredProvider } = settingsStore;
 const toast = useToast();
-const { currentTheme, currentThemeId, retroCassetteThemes, selectTheme } = useRetroCassetteTheme();
+const { currentThemeId, retroCassetteThemes, selectTheme } = useRetroCassetteTheme();
 
 const providerOptions: Array<{
   value: PreferredProvider;
@@ -100,12 +100,7 @@ const handleResetOutputDirectory = async () => {
 </script>
 
 <template>
-  <main class="retro-deck rear-face" :style="{
-    '--deck-accent': currentTheme.tapeAccent,
-    '--deck-trim': currentTheme.borderColor,
-    '--deck-light': currentTheme.tapeColor,
-    '--deck-housing': currentTheme.housingColor,
-  }">
+  <main class="rear-face">
     <header class="rear-header">
       <div class="rear-brand">
         <p class="eyebrow">ST–04 / REAR ACCESS PANEL</p>

@@ -1,6 +1,5 @@
-/* Shared palette for the front and rear faces of the retro deck.
-   Consumers provide the four raw theme colors on their top-level element. */
-.retro-deck {
+/* Shared palette for the deck, rear panel, and app-level notifications. */
+:root {
   --deck-base: color-mix(in srgb, #222428 82%, var(--deck-housing));
   --deck-panel: color-mix(in srgb, #1b1d21 89%, var(--deck-housing));
   --deck-well: color-mix(in srgb, #101116 92%, var(--deck-housing));
