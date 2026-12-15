@@ -1,20 +1,22 @@
 <template>
   <div class="transport" role="group" aria-label="Cassette playback">
-    <button type="button" :disabled="disabled" aria-label="Skip backward 10 seconds" @click="$emit('back')">
+    <button type="button" :disabled="disabled" aria-label="Skip backward 10 seconds" aria-keyshortcuts="ArrowLeft" @click="$emit('back')">
       <span aria-hidden="true">◀◀</span> 10s
     </button>
     <button
       type="button"
       class="play-key"
       :disabled="disabled"
+      aria-keyshortcuts="Space"
       @click="$emit('toggle')"
     >
       <span aria-hidden="true">{{ isPlaying ? "Ⅱ" : "▶" }}</span>
       {{ isPlaying ? "Pause" : "Play" }}
     </button>
-    <button type="button" :disabled="disabled" aria-label="Skip forward 10 seconds" @click="$emit('forward')">
+    <button type="button" :disabled="disabled" aria-label="Skip forward 10 seconds" aria-keyshortcuts="ArrowRight" @click="$emit('forward')">
       10s <span aria-hidden="true">▶▶</span>
     </button>
+    <p class="transport-hint"><kbd>Space</kbd> Play / pause <span aria-hidden="true">·</span> <kbd>←</kbd> <kbd>→</kbd> Skip 10s</p>
   </div>
 </template>
 
@@ -39,4 +41,11 @@ button:hover:not(:disabled) { border-color: var(--deck-accent); }
 button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 .play-key { color: var(--deck-accent); }
+.transport-hint {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--deck-muted);
+  font: 500 .66rem/1.4 ui-monospace, monospace;
+}
+kbd { color: var(--deck-accent); font: inherit; }
 </style>

@@ -27,9 +27,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import type { CassetteTheme } from "@/types/retro/cassete.interface";
+import { transportShortcut } from "@/lib/transport-shortcuts";
 import { defaultCassetteTheme } from "@/constants/retro/cassete";
 import { useStemsAudioStore } from "@/stores/stems-audio.store";
 import { useSplitterToolStore } from "@/stores/splitter-tool.store";
@@ -96,6 +97,28 @@ function skipBackward() {
     isSkipping.value = false;
   }, 500);
 }
+
+const interactiveTarget = [
+  "button", "input", "textarea", "select", "a[href]", "summary", "[tabindex]",
+  "[contenteditable]:not([contenteditable='false'])",
+  "[role='button']", "[role='slider']", "[role='textbox']", "[role='combobox']",
+].join(",");
+
+function handleTransportKey(event: KeyboardEvent) {
+  if (!props.loaded || props.transportDisabled || !stemsAudioStore.allStemsLoaded) return;
+  const action = transportShortcut(event);
+  if (!action || event.composedPath().some(
+    (target) => target instanceof Element && target.matches(interactiveTarget),
+  )) return;
+
+  event.preventDefault();
+  if (action === "toggle") togglePlay();
+  else if (action === "back") skipBackward();
+  else skipForward();
+}
+
+onMounted(() => window.addEventListener("keydown", handleTransportKey));
+onBeforeUnmount(() => window.removeEventListener("keydown", handleTransportKey));
 </script>
 
 <style scoped>
