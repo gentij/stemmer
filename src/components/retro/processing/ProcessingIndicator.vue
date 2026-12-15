@@ -8,8 +8,8 @@
         <CassetteReel class="processing-wheel" :theme="theme" :is-playing="animationsEnabled" />
       </div>
       <div class="processing-copy" role="status">
-        <h3>{{ statusLabel }}</h3>
-        <p>{{ displayMessage }}</p>
+        <h3>{{ deckProgress.label }}</h3>
+        <p>{{ deckProgress.detail }}</p>
       </div>
       <span class="processing-led" aria-hidden="true" />
     </div>
@@ -38,9 +38,16 @@
     </div>
 
     <div class="stage-row" role="group" aria-label="Processing stages">
-      <div v-for="(step, index) in processingSteps" :key="index" class="stage">
-        <span class="stage-lamp" :class="{ active: step.active }" aria-hidden="true" />
+      <div
+        v-for="step in deckProgress.phases"
+        :key="step.id"
+        class="stage"
+        :class="`stage-${step.state}`"
+        :aria-current="step.state === 'active' ? 'step' : undefined"
+      >
+        <span class="stage-lamp" aria-hidden="true" />
         <span>{{ step.label }}</span>
+        <small>{{ step.state }}</small>
       </div>
     </div>
   </div>
@@ -53,6 +60,7 @@ import type { CassetteTheme } from "@/types/retro/cassete.interface";
 import type { ProcessingStatus } from "@/stores/splitter-tool.store";
 import CassetteReel from "@/components/retro/cassette/CassetteReel.vue";
 import { useSettingsStore } from "@/stores/settings.store";
+import { mapDeckProgress } from "@/lib/deck-progress";
 
 interface Props {
   theme: CassetteTheme;
@@ -69,109 +77,16 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { animationsEnabled } = storeToRefs(useSettingsStore());
 
-const statusLabel = computed(() => {
-  switch (props.status) {
-    case "downloading":
-      return "Downloading";
-    case "processing":
-      return "Processing";
-    case "writing":
-      return "Writing";
-    default:
-      return "Processing";
-  }
-});
-
-const progressValue = computed(() => {
-  return Math.max(0, Math.min(100, props.progress || 0));
-});
-
-const progressKnown = computed(() => Number.isFinite(props.progress));
-
-const progressLabel = computed(() => {
-  switch (props.status) {
-    case "downloading":
-      return "Model Download";
-    case "processing":
-      if (props.currentStage === "infer") return "Stem separation";
-      if (isOutputStage.value) return "WAV export";
-      return props.currentStage === "read_audio" ? "Audio analysis" : "Preparation";
-    case "writing":
-      return props.currentStem ? `Writing ${props.currentStem}` : "Writing Stems";
-    default:
-      return "Progress";
-  }
-});
-
-const displayMessage = computed(() => {
-  if (props.status === "writing" && props.currentStem) {
-    return `Saving ${props.currentStem} stem`;
-  }
-  if (props.status === "writing") return "Saving WAV files";
-  if (props.status === "downloading") return "Downloading the separation model";
-  return humanFriendlyMessage.value;
-});
-
-const isOutputStage = computed(() =>
-  ["write_stems", "postprocess", "finalize"].includes(props.currentStage),
+const deckProgress = computed(() =>
+  mapDeckProgress(props.status, props.currentStage, props.progress, props.currentStem),
 );
 
-const processingSteps = computed(() => {
-  const stage = props.currentStage?.toLowerCase() || "";
-  
-  const steps = [
-    { label: "Load", active: props.status === "downloading" || (props.status === "processing" && (!stage || stage === "resolve_model" || stage === "engine_preload")) },
-    { label: "Analyze", active: props.status === "processing" && (stage === "read_audio" || stage === "preprocess") },
-    { label: "Separate", active: props.status === "processing" && stage === "infer" },
-    { label: "Write", active: props.status === "writing" || (props.status === "processing" && isOutputStage.value) },
-  ];
-  return steps;
-});
+const progressValue = computed(() => deckProgress.value.percent);
+const progressKnown = computed(() => deckProgress.value.percent !== undefined);
 
-const humanFriendlyMessage = computed(() => {
-  if (!props.currentStage) {
-    return "Initializing audio processing...";
-  }
-  
-  const stage = props.currentStage.toLowerCase();
-  
-  const stageMessages: Record<string, string> = {
-    "resolve_model": "Loading AI model into memory",
-    "engine_preload": "Preparing audio processing engine",
-    "read_audio": "Reading and analyzing audio file",
-    "infer": "Separating audio into individual stems",
-    "preprocess": "Preparing audio for analysis",
-    "postprocess": "Finalizing separated stems",
-    "write_stems": "Writing exported stems",
-    "finalize": "Finalizing the export",
-  };
-  
-  if (stageMessages[stage]) {
-    return stageMessages[stage];
-  }
-  
-  if (stage.includes("resolve")) {
-    return "Loading AI model";
-  }
-  if (stage.includes("engine") || stage.includes("preload")) {
-    return "Initializing processing engine";
-  }
-  if (stage.includes("read")) {
-    return "Reading audio file";
-  }
-  if (stage.includes("infer") || stage.includes("separate")) {
-    return "Separating audio stems";
-  }
-  if (stage.includes("prepare") || stage.includes("postprocess")) {
-    return "Preparing final output";
-  }
-  
-  return stage
-    .replace(/_/g, " ")
-    .split(" ")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-});
+const progressLabel = computed(() => deckProgress.value.percent === undefined
+  ? deckProgress.value.label
+  : `${deckProgress.value.label} progress`);
 
 </script>
 
@@ -249,7 +164,7 @@ const humanFriendlyMessage = computed(() => {
 }
 .stage-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
 .stage {
@@ -260,13 +175,25 @@ const humanFriendlyMessage = computed(() => {
   font-size: .57rem;
   text-transform: uppercase;
 }
+.stage small {
+  color: var(--deck-muted);
+  font-size: .57rem;
+  letter-spacing: .04em;
+}
 .stage-lamp {
   width: 7px;
   height: 7px;
   border: 1px solid var(--deck-muted);
   border-radius: 50%;
 }
-.stage-lamp.active {
+.stage-complete { color: var(--deck-light); }
+.stage-active { color: var(--deck-accent); }
+.stage-active small { color: var(--deck-accent); }
+.stage-complete .stage-lamp {
+  border-color: var(--deck-light);
+  background: var(--deck-light);
+}
+.stage-active .stage-lamp {
   border-color: var(--deck-accent);
   background: var(--deck-accent);
 }
@@ -275,6 +202,8 @@ const humanFriendlyMessage = computed(() => {
   100% { transform: translateX(300%); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .processing-wheel :deep(.reel-rotor) { animation: none; }
+  .progress-fill { transition: none; }
   .progress-fill.indeterminate { animation: none; width: 100%; opacity: .55; }
 }
 .processing-bay[data-animations="off"] .progress-fill {

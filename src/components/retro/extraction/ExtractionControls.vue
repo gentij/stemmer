@@ -31,11 +31,18 @@
           <TimeCue ref="endCue" label="End" :time="section.endMs" :duration-ms="durationMs" @update="updateTime('end', $event)" />
           <p class="cue-hint">Enter all digits to advance, or press Tab.</p>
         </div>
-        <p v-if="!wholeTrack && inspecting" class="mt-2 text-xs opacity-70" role="status">Reading track duration…</p>
-        <template v-else-if="!wholeTrack && inspectionError">
-          <p class="mt-2 text-xs text-red-200 [overflow-wrap:anywhere]" role="alert">{{ inspectionError }}</p>
-          <button type="button" class="mt-2 rounded border px-2 py-1 text-xs" @click="$emit('inspect')">Retry duration</button>
-        </template>
+        <div v-if="!wholeTrack && inspecting" class="inspection-readout mt-2" role="status">
+          <span class="inspection-lamp" :class="{ 'is-active': settings.animationsEnabled }" aria-hidden="true" />
+          <span>
+            <strong>Inspecting track</strong>
+            <small>Reading duration before cue editing</small>
+          </span>
+        </div>
+        <div v-else-if="!wholeTrack && inspectionError" class="inspection-error mt-2" role="alert">
+          <strong>Track inspection unavailable</strong>
+          <span>{{ inspectionError }}</span>
+          <button type="button" class="retry-button" @click="$emit('inspect')">Retry duration</button>
+        </div>
         <p v-else-if="rangeError" class="mt-2 text-xs text-red-200" role="alert">{{ rangeError }}</p>
         <p v-if="!wholeTrack && durationMs" class="mt-2 text-[10px] font-mono opacity-65">TRACK LENGTH {{ formatClockInput(durationMs) }}</p>
       </fieldset>
@@ -69,6 +76,7 @@ import { computed, ref, watch } from "vue";
 import { STEM_IDS, type ExtractionRange, type StemId } from "@/types/extraction";
 import { formatClockInput, validateExtractionRange } from "@/lib/extraction-validation";
 import { clampExtractionRange } from "@/lib/extraction-range-editor";
+import { useSettingsStore } from "@/stores/settings.store";
 import TimeCue from "./TimeCue.vue";
 
 const props = defineProps<{
@@ -93,6 +101,7 @@ const wholeTrack = ref(true);
 const section = ref<ExtractionRange>({ startMs: 0, endMs: 0 });
 const selected = ref<StemId[]>([...STEM_IDS]);
 const endCue = ref<InstanceType<typeof TimeCue> | null>(null);
+const settings = useSettingsStore();
 
 const range = computed(() => wholeTrack.value ? null : { ...section.value });
 const rangeError = computed(() => validateExtractionRange(range.value, props.durationMs));
@@ -125,6 +134,54 @@ function submit(event: MouseEvent) {
 .extract-deck { container-type: inline-size; color: var(--deck-ink); background: var(--deck-panel); }
 .cue-heading { border-color: var(--deck-edge); }
 .cue-hint { color: var(--deck-muted); font: 500 .67rem ui-monospace, monospace; }
+.inspection-readout, .inspection-error {
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+  padding: .55rem .65rem;
+  border: 1px solid var(--deck-edge);
+  background: var(--deck-well);
+  color: var(--deck-muted);
+  font: 500 .67rem/1.35 ui-monospace, monospace;
+}
+.inspection-readout strong, .inspection-error strong {
+  display: block;
+  color: var(--deck-ink);
+  font-size: .63rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.inspection-readout small {
+  display: block;
+  margin-top: .15rem;
+  font-size: .63rem;
+}
+.inspection-lamp {
+  width: .45rem;
+  height: .45rem;
+  margin-top: .2rem;
+  flex: 0 0 .45rem;
+  border: 1px solid var(--deck-accent);
+  border-radius: 50%;
+  background: var(--deck-accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--deck-accent) 70%, transparent);
+}
+.inspection-lamp.is-active { animation: inspection-pulse 1.2s ease-in-out infinite; }
+.inspection-error {
+  display: grid;
+  color: #fecaca;
+  border-color: color-mix(in srgb, #fca5a5 55%, var(--deck-edge));
+}
+.inspection-error span { overflow-wrap: anywhere; }
+.retry-button {
+  justify-self: start;
+  padding: .3rem .5rem;
+  border: 1px solid #fca5a5;
+  color: #fee2e2;
+  font: inherit;
+  text-transform: uppercase;
+}
+.retry-button:hover { background: color-mix(in srgb, #fca5a5 15%, transparent); }
 @container (min-width: 500px) {
   .cue-routing { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
@@ -141,4 +198,10 @@ function submit(event: MouseEvent) {
   color: var(--deck-ink);
 }
 .extract-button:hover:not(:disabled) { border-color: var(--deck-accent); }
+@keyframes inspection-pulse {
+  50% { opacity: .35; transform: scale(.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inspection-lamp.is-active { animation: none; }
+}
 </style>
