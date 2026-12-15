@@ -42,7 +42,7 @@ improvements to split performance and acceleration reliability.
 
 ### ⚠️ Notes
 
-- Acceleration setting changes require restarting Stemmer before the next split
+- Acceleration setting changes apply to the next extraction without restarting Stemmer
 - Depending on your machine and model, `CPU only` may still be faster than GPU-backed acceleration
 - Intel macOS builds are not currently published with the current ONNX Runtime setup; macOS releases target Apple Silicon
 
