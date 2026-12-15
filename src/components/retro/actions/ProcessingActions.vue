@@ -1,8 +1,8 @@
 <template>
   <div class="export-keys" role="group" aria-label="Export actions">
-    <button type="button" class="folder-key" :disabled="!outputPath" @click="handleOpenFolder">Open Folder</button>
-    <button v-if="canReextract" type="button" @click="$emit('reextract')">Extract again</button>
-    <button type="button" @click="handleReset">New Track</button>
+    <button type="button" class="folder-key" :disabled="disabled || !outputPath" @click="handleOpenFolder">Open Folder</button>
+    <button type="button" :disabled="disabled || !canReextract" @click="$emit('reextract')">Extract again</button>
+    <button type="button" :disabled="disabled || !canReset" @click="handleReset">New Track</button>
   </div>
 </template>
 
@@ -13,7 +13,7 @@ import { useAudioCoreStore } from "@/stores/audio-core.store";
 import { useStemsAudioStore } from "@/stores/stems-audio.store";
 import { useToast } from "@/composables/useToast";
 
-const props = defineProps<{ outputPath?: string; canReextract?: boolean }>();
+const props = defineProps<{ outputPath?: string; canReextract?: boolean; canReset?: boolean; disabled?: boolean }>();
 defineEmits<{ (e: "reextract"): void }>();
 
 const splitterStore = useSplitterToolStore();
@@ -38,16 +38,15 @@ function handleReset() {
 </script>
 
 <style scoped>
-.export-keys { display: flex; flex-wrap: wrap; gap: 6px; }
+.export-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 button {
-  flex: 1 1 auto;
   min-height: 34px;
-  padding: 5px 9px;
-  border: 1px solid #66636e;
+  padding: 5px 4px;
+  border: 1px solid var(--deck-edge);
   border-radius: 4px;
-  background: linear-gradient(#393943, #29292e);
+  background: linear-gradient(var(--deck-key), var(--deck-panel));
   box-shadow: 0 2px #111117, inset 0 1px #ffffff12;
-  color: #f4efe9;
+  color: var(--deck-ink);
   font: 600 .72rem ui-monospace, monospace;
   cursor: pointer;
 }

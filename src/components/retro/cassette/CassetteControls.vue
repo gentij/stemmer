@@ -27,11 +27,11 @@ defineEmits<{ (e: "back"): void; (e: "toggle"): void; (e: "forward"): void }>();
 .transport { width: 100%; display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 5px; }
 button {
   min-height: 36px;
-  border: 1px solid #66636e;
+  border: 1px solid var(--deck-edge);
   border-radius: 4px;
-  background: linear-gradient(#35353f, #25252b);
+  background: linear-gradient(var(--deck-key), var(--deck-panel));
   box-shadow: 0 2px #08090c, inset 0 1px #ffffff22;
-  color: #f4efe9;
+  color: var(--deck-ink);
   font: 600 .72rem ui-monospace, monospace;
   cursor: pointer;
 }

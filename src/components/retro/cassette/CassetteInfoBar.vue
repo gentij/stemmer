@@ -19,7 +19,7 @@
       </svg>
     </div>
 
-    <span class="text-white text-xs md:text-sm font-medium">{{
+    <span class="mx-8 min-w-0 truncate text-white text-xs md:text-sm font-medium" :title="trackName">{{
       trackName
     }}</span>
 

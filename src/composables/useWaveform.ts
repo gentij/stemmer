@@ -155,17 +155,7 @@ export function useWaveform(containerRef: Ref<HTMLElement | null>, options: Wave
   }
 
   function setColors(newColors: WaveformOptions['colors']) {
-    if (!wavesurfer.value) return;
-    
-    if (newColors?.waveColor) {
-      wavesurfer.value.setOptions({ waveColor: newColors.waveColor });
-    }
-    if (newColors?.progressColor) {
-      wavesurfer.value.setOptions({ progressColor: newColors.progressColor });
-    }
-    if (newColors?.cursorColor) {
-      wavesurfer.value.setOptions({ cursorColor: newColors.cursorColor });
-    }
+    if (newColors) wavesurfer.value?.setOptions(newColors);
   }
 
   function reload() {

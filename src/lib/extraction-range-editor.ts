@@ -5,6 +5,27 @@ export interface EditorTime {
   milliseconds: string;
 }
 
+export interface TimeSegmentInput {
+  inputType: string | undefined;
+  data: string | null;
+  selectionStart: number | null;
+  selectionEnd: number | null;
+  valueLength: number;
+  nextValue: string;
+  length: number;
+  maximum: number;
+}
+
+export function shouldAdvanceTimeSegment(input: TimeSegmentInput): boolean {
+  return input.inputType === "insertText" &&
+    input.data !== null &&
+    /^\d$/.test(input.data) &&
+    input.selectionStart === input.selectionEnd &&
+    input.valueLength < input.length &&
+    input.nextValue.length === input.length &&
+    Number(input.nextValue) <= input.maximum;
+}
+
 export function sanitizeTimeSegment(
   value: string,
   length: number,

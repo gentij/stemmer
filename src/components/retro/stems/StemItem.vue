@@ -12,8 +12,8 @@
     } : { duration: 0 }"
     class="channel-strip"
     :style="{
-      borderColor: stemColor,
-      backgroundColor: 'rgba(13, 13, 13, 0.78)',
+       borderColor: stemColor,
+       backgroundColor: 'transparent',
     }"
   >
     <StemWaveform
@@ -106,11 +106,10 @@ function handleMuteToggle() {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 6px;
-  padding: 7px;
+  gap: 5px;
+  padding: 5px 0;
   overflow: hidden;
   border: 1px solid v-bind(stemColor);
-  border-radius: 4px;
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.34), 0 2px 0 rgba(0, 0, 0, 0.45);
+  border-width: 0 0 1px;
 }
 </style>

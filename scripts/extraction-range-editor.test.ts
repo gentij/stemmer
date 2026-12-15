@@ -4,6 +4,7 @@ import {
   clampExtractionRange,
   formatEditorTime,
   sanitizeTimeSegment,
+  shouldAdvanceTimeSegment,
 } from "../src/lib/extraction-range-editor.ts";
 
 test("sanitizes numeric segments without exposing non-digits", () => {
@@ -43,4 +44,57 @@ test("formats fractional-second track ends exactly to milliseconds", () => {
     seconds: "01",
     milliseconds: "005",
   });
+});
+
+test("advances only after ordinary typing genuinely fills a segment", () => {
+  assert.equal(shouldAdvanceTimeSegment({
+    inputType: "insertText",
+    data: "2",
+    selectionStart: 1,
+    selectionEnd: 1,
+    valueLength: 1,
+    nextValue: "02",
+    length: 2,
+    maximum: 59,
+  }), true);
+  assert.equal(shouldAdvanceTimeSegment({
+    inputType: "insertText",
+    data: "2",
+    selectionStart: 0,
+    selectionEnd: 2,
+    valueLength: 2,
+    nextValue: "2",
+    length: 2,
+    maximum: 59,
+  }), false);
+  assert.equal(shouldAdvanceTimeSegment({
+    inputType: "insertFromPaste",
+    data: "12",
+    selectionStart: 1,
+    selectionEnd: 1,
+    valueLength: 1,
+    nextValue: "12",
+    length: 2,
+    maximum: 59,
+  }), false);
+  assert.equal(shouldAdvanceTimeSegment({
+    inputType: "insertText",
+    data: "x",
+    selectionStart: 1,
+    selectionEnd: 1,
+    valueLength: 1,
+    nextValue: "1",
+    length: 2,
+    maximum: 59,
+  }), false);
+  assert.equal(shouldAdvanceTimeSegment({
+    inputType: "insertText",
+    data: "9",
+    selectionStart: 1,
+    selectionEnd: 1,
+    valueLength: 1,
+    nextValue: "99",
+    length: 2,
+    maximum: 59,
+  }), false);
 });

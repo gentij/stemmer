@@ -12,7 +12,7 @@ export function useAudioProcessing() {
   const { audioPath } = storeToRefs(audioStore);
   const splitterStore = useSplitterToolStore();
   const {
-    status, currentStage, chunkPercent, downloadProgress, writingPercent,
+    status, currentStage, chunkPercent, downloadProgress, totalBytes, writingPercent,
     currentStem, outputPath, errorMessage, result,
   } = storeToRefs(splitterStore);
   const settings = useSettingsStore();
@@ -23,16 +23,10 @@ export function useAudioProcessing() {
   const showStems = computed(() => status.value === "finished");
   const showUpload = computed(() => status.value === "idle" || status.value === "error");
   const isProcessing = computed(() => splitterStore.isProcessing);
-  const processingMessage = computed(() => {
-    if (status.value === "downloading") return `Downloading model… ${downloadProgress.value}%`;
-    if (status.value === "writing") return `Writing stems… ${writingPercent.value}%`;
-    if (chunkPercent.value !== null) return `Separating audio… ${chunkPercent.value}%`;
-    return "Processing audio…";
-  });
   const progress = computed(() => {
-    if (status.value === "downloading") return downloadProgress.value;
+    if (status.value === "downloading") return totalBytes.value > 0 ? downloadProgress.value : undefined;
     if (status.value === "writing") return writingPercent.value;
-    return chunkPercent.value ?? 0;
+    return chunkPercent.value ?? undefined;
   });
 
   const durationMs = ref(0);
@@ -100,7 +94,7 @@ export function useAudioProcessing() {
   }, { immediate: true });
 
   return {
-    currentTrack, showStems, showUpload, isProcessing, processingMessage, progress,
+    currentTrack, showStems, showUpload, isProcessing, progress,
     status, currentStage, currentStem, outputPath, result, errorMessage,
     isLoading, playbackError, durationMs, inspecting, inspectionError, selectionKey,
     inspectSelection, selectTrack, extract,

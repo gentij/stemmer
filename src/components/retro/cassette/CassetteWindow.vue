@@ -48,12 +48,9 @@
         :style="{ backgroundColor: theme.tapeAccent }"
       ></div>
 
-      <!-- Yellow Tape Bottom -->
-      <img
-        class="w-full h-[47%] absolute bottom-0"
-        :src="theme.tapeBottomImage"
-        alt=""
-      />
+      <div class="tape-label w-full h-[47%] absolute bottom-0">
+        <img class="size-full object-cover" :src="theme.tapeBottomImage" alt="" />
+      </div>
 
       <!-- Control Panel -->
       <div
@@ -78,3 +75,11 @@ import type { CassetteTheme } from "@/types/retro/cassete.interface";
 import CassetteReel from "./CassetteReel.vue";
 defineProps<{ theme: CassetteTheme; isPlaying: boolean; isSkipping?: boolean }>();
 </script>
+
+<style scoped>
+.tape-label {
+  isolation: isolate;
+  background: linear-gradient(100deg, var(--deck-accent), color-mix(in srgb, var(--deck-accent) 55%, var(--deck-housing)));
+}
+.tape-label img { mix-blend-mode: soft-light; opacity: .55; }
+</style>

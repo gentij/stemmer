@@ -130,8 +130,8 @@ watch(() => props.stem.volume, (newVolume) => {
     to right,
     var(--slider-color) 0%,
     var(--slider-color) var(--slider-progress),
-    rgba(255, 255, 255, 0.2) var(--slider-progress),
-    rgba(255, 255, 255, 0.2) 100%
+     color-mix(in srgb, var(--slider-color) 18%, transparent) var(--slider-progress),
+     color-mix(in srgb, var(--slider-color) 18%, transparent) 100%
   );
   transition: background 0.1s ease-out;
 }
@@ -144,7 +144,7 @@ watch(() => props.stem.volume, (newVolume) => {
   background: white;
   cursor: grab;
   border: 2px solid var(--slider-color);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: none;
   transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
 }
 

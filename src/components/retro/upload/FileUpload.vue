@@ -3,37 +3,23 @@
     <button
       type="button"
       :disabled="disabled"
-      class="w-full flex items-center justify-center gap-2 border rounded-md bg-white/5 hover:bg-white/10 p-2.5 text-left transition-colors cursor-pointer disabled:opacity-50"
-      :class="{
-        'border-opacity-100 bg-black/20': isDragging,
-        'hover:border-opacity-60': !isDragging,
-      }"
-      :style="{
-        borderColor: theme.controlBorder + (isDragging ? '' : '40'),
-      }"
+      class="load-key"
+      :class="{ 'drag-active': isDragging && !disabled }"
       @click="openFileDialog"
     >
       <svg
-        class="w-6 h-6 shrink-0 transition-opacity"
-        :class="isDragging ? 'opacity-100' : 'opacity-50'"
-        :style="{ color: theme.controlBorder }"
+        class="size-4 shrink-0"
+        aria-hidden="true"
         viewBox="0 0 24 24"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
         <path
           d="M9 16V10H5L12 3L19 10H15V16H9ZM5 20V18H19V20H5Z"
-          :fill="theme.controlBorder"
+          fill="currentColor"
         />
       </svg>
-      <span>
-        <span class="block text-white text-sm font-medium">
-          {{ isDragging ? "Drop to load audio" : replacement ? "Change audio file" : "Load audio file" }}
-        </span>
-        <span v-if="!replacement && !isDragging" class="block text-white/70 text-xs">
-          or drop an audio file here
-        </span>
-      </span>
+      <span>{{ isDragging && !disabled ? "Drop to load audio" : "Load audio file" }}</span>
     </button>
   </div>
 </template>
@@ -42,13 +28,10 @@
 import { ref, onMounted, onBeforeUnmount } from "vue";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { listen, TauriEvent } from "@tauri-apps/api/event";
-import type { CassetteTheme } from "@/types/retro/cassete.interface";
 import { useToast } from "@/composables/useToast";
 
 interface Props {
-  theme: CassetteTheme;
   disabled?: boolean;
-  replacement?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -108,3 +91,24 @@ onBeforeUnmount(() => {
   unlisteners.forEach((unlisten) => unlisten());
 });
 </script>
+
+<style scoped>
+.load-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px;
+  border: 1px solid var(--deck-edge);
+  border-radius: 4px;
+  background: linear-gradient(var(--deck-key), var(--deck-panel));
+  box-shadow: inset 0 1px #ffffff15, 0 2px #0008;
+  color: var(--deck-accent);
+  font: 700 .76rem ui-monospace, monospace;
+  cursor: pointer;
+}
+.load-key:hover:not(:disabled), .drag-active { border-color: var(--deck-accent); }
+.load-key:disabled { opacity: .45; cursor: not-allowed; }
+</style>

@@ -27,7 +27,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { Motion } from "motion-v";
 import type { CassetteTheme } from "@/types/retro/cassete.interface";
 import { useWaveform } from "@/composables/useWaveform";
@@ -48,19 +48,21 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const waveformRef = ref<HTMLDivElement | null>(null);
+const colors = computed(() => ({
+  waveColor: `${props.color}40`,
+  progressColor: props.color,
+  cursorColor: props.theme.goldText,
+}));
 
-const { isLoading } = useWaveform(waveformRef, {
+const { isLoading, setColors } = useWaveform(waveformRef, {
   audioSrc: props.audioSrc,
-  colors: {
-    waveColor: `${props.color}40`,
-    progressColor: props.color,
-    cursorColor: props.theme.goldText,
-  },
+  colors: colors.value,
   height: props.height,
   onError: (error) => {
     console.error(`Failed to load waveform for ${props.stemName}:`, error);
   },
 });
+watch(colors, setColors);
 </script>
 
 <style scoped>
@@ -74,12 +76,12 @@ const { isLoading } = useWaveform(waveformRef, {
   cursor: pointer;
   transform: translateZ(0);
   will-change: contents;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
+  box-shadow: none;
 }
 
 .waveform-wrapper {
   width: 100%;
-  background: rgba(0, 0, 0, 0.3);
+  background: transparent;
   border-radius: 3px;
   contain: layout style paint;
 }

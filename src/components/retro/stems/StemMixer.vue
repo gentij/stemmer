@@ -1,12 +1,6 @@
 <template>
   <section
     class="stem-mixer"
-    :style="{
-      '--mixer-accent': theme.borderColor,
-      '--mixer-light': theme.tapeColor,
-      '--mixer-panel': theme.controlBg,
-      '--mixer-ink': theme.textDark,
-    }"
     aria-labelledby="stem-mixer-heading"
   >
     <div class="mixer-faceplate">
@@ -22,66 +16,26 @@
 
     <div class="mixer-controls">
       <button
+        type="button"
         @click="handleMuteAll"
         class="deck-button"
-        :style="{
-          borderColor: `${theme.borderColor}`,
-          backgroundColor: allMuted ? `${theme.borderColor}60` : 'rgba(0, 0, 0, 0.85)',
-          '--button-color': theme.borderColor,
-        }"
+        :class="{ active: allMuted }"
       >
-        <VolumeX
-          v-if="allMuted"
-          :size="15"
-          :style="{ color: theme.borderColor }"
-        />
-        <Volume2
-          v-else
-          :size="18"
-          :style="{ color: theme.borderColor }"
-        />
-        <span
-          class="button-label"
-          :style="{ color: theme.borderColor, textShadow: `0 1px 2px rgba(0, 0, 0, 0.8)` }"
-        >
-          {{ allMuted ? 'Unmute All' : 'Mute All' }}
-        </span>
+        <VolumeX v-if="allMuted" :size="16" aria-hidden="true" />
+        <Volume2 v-else :size="16" aria-hidden="true" />
+        {{ allMuted ? 'Unmute All' : 'Mute All' }}
       </button>
 
       <button
+        type="button"
         @click="handleToggleLock"
         class="deck-button"
-        :style="{
-          borderColor: volumesLocked ? theme.tapeAccent : theme.borderColor,
-          backgroundColor: volumesLocked ? `${theme.tapeAccent}70` : 'rgba(0, 0, 0, 0.85)',
-          '--button-color': volumesLocked ? theme.tapeAccent : theme.borderColor,
-        }"
+        :class="{ active: volumesLocked }"
+        :aria-pressed="volumesLocked"
       >
-        <Lock
-          v-if="volumesLocked"
-          :size="15"
-          :style="{ 
-            color: theme.tapeAccent,
-            filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8))'
-          }"
-        />
-        <Unlock
-          v-else
-          :size="18"
-          :style="{ 
-            color: theme.borderColor,
-            filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8))'
-          }"
-        />
-        <span
-          class="button-label"
-          :style="{ 
-            color: volumesLocked ? theme.tapeAccent : theme.borderColor,
-            textShadow: `0 1px 2px rgba(0, 0, 0, 0.8)`
-          }"
-        >
-          {{ volumesLocked ? 'Locked' : 'Lock Volumes' }}
-        </span>
+        <Lock v-if="volumesLocked" :size="16" aria-hidden="true" />
+        <Unlock v-else :size="16" aria-hidden="true" />
+        Lock Volumes
       </button>
     </div>
 
@@ -144,14 +98,9 @@ function handleToggleLock() {
   width: 100%;
   min-width: 0;
   padding: 10px;
-  color: var(--mixer-light);
+  color: var(--deck-ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.07), transparent 34%),
-    var(--mixer-panel);
-  border: 2px solid var(--mixer-accent);
-  border-radius: 7px;
-  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.45), 0 8px 20px rgba(0, 0, 0, 0.32);
+  background: transparent;
 }
 
 .mixer-faceplate,
@@ -166,7 +115,7 @@ function handleToggleLock() {
   gap: 8px;
   min-height: 28px;
   padding: 0 3px 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--mixer-light) 28%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--deck-light) 28%, transparent);
 }
 
 .mixer-heading {
@@ -177,7 +126,7 @@ function handleToggleLock() {
 }
 
 .brand-mark {
-  color: var(--mixer-accent);
+  color: var(--deck-accent);
   font-size: 0.62rem;
   font-weight: 900;
   letter-spacing: 0.14em;
@@ -185,7 +134,7 @@ function handleToggleLock() {
 
 .mixer-title {
   overflow: hidden;
-  color: var(--mixer-light);
+  color: var(--deck-light);
   font-size: 0.67rem;
   font-weight: 700;
   letter-spacing: 0.11em;
@@ -195,7 +144,7 @@ function handleToggleLock() {
 
 .mixer-status {
   flex: 0 0 auto;
-  color: color-mix(in srgb, var(--mixer-light) 70%, transparent);
+  color: var(--deck-muted);
   font-size: 0.57rem;
   letter-spacing: 0.08em;
   white-space: nowrap;
@@ -211,8 +160,8 @@ function handleToggleLock() {
 }
 
 .status-led.active {
-  background: var(--mixer-accent);
-  box-shadow: 0 0 7px var(--mixer-accent);
+  background: var(--deck-accent);
+  box-shadow: 0 0 7px var(--deck-accent);
 }
 
 .mixer-controls {
@@ -228,19 +177,19 @@ function handleToggleLock() {
   gap: 6px;
   min-height: 27px;
   padding: 4px 9px;
-  color: var(--button-color);
-  border: 1px solid var(--button-color);
+  color: var(--deck-ink);
+  border: 1px solid var(--deck-edge);
   border-radius: 3px;
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.14), 0 2px 0 rgba(0, 0, 0, 0.65);
+  background: var(--deck-key);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.14);
   cursor: pointer;
-  font-family: inherit;
+  font: 700 .66rem ui-monospace, monospace;
   transition: transform 120ms ease, filter 120ms ease;
 }
 
 .deck-button:hover,
 .deck-button:focus-visible {
-  filter: brightness(1.2);
-  transform: translateY(-1px);
+  border-color: var(--deck-accent);
 }
 
 .deck-button:active {
@@ -248,11 +197,9 @@ function handleToggleLock() {
   transform: translateY(1px);
 }
 
-.button-label {
-  color: var(--button-color);
-  font-size: 0.59rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+.deck-button.active {
+  color: var(--deck-accent);
+  background: color-mix(in srgb, var(--deck-accent) 12%, var(--deck-well));
 }
 
 .channel-bank {
