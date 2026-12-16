@@ -27,7 +27,7 @@
       </select>
       <small id="provider-hint">{{ providerOptions.find(({ value }) => value === preferredProvider)?.hint }}</small>
     </div>
-    <p>Changes apply to the next extraction.</p>
+    <p>If you've already extracted stems, restart Stemmer after changing acceleration settings.</p>
   </div>
 </template>
 
@@ -48,7 +48,7 @@ defineEmits<{
 const modes: { value: AccelerationMode; label: string; hint: string }[] = [
   { value: "auto", label: "Auto", hint: "Recommended. Stemmer chooses the best available backend." },
   { value: "cpu", label: "CPU only", hint: "Runs separation on the CPU without hardware acceleration." },
-  { value: "provider", label: "Preferred provider", hint: "Request a specific backend for the next extraction." },
+  { value: "provider", label: "Preferred provider", hint: "Request a specific backend when the engine starts." },
 ];
 </script>
 

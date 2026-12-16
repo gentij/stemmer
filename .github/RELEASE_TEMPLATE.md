@@ -1,30 +1,24 @@
 ## 🎧 Stemmer vX.Y.Z
 
-Stemmer now ships with `stem-splitter-core 1.2.0`, bringing major under-the-hood
-improvements to split performance and acceleration reliability.
+Stemmer now ships with `stem-splitter-core 1.3.0` and a new extraction
+workflow built around the integrated cassette deck.
 
 ---
 
 ### ✨ What’s New
 
-- New acceleration settings in the app:
-  - `Auto`
-  - `CPU only`
-  - `Preferred provider`
-- Updated core engine to `stem-splitter-core 1.2.0`
-- Better execution-provider fallback and health checks
+- Extract either a whole track or a custom section.
+- Select which stems to export; the resulting WAV files are written directly to
+  the output folder.
+- Integrated cassette deck for auditioning exported stems, with waveform
+  displays, per-stem volume controls, transport controls, and recent exports.
+- Rear settings panel styled to match the deck, with five color palettes.
+- Use **Space** to play or pause and **← / →** to skip 10 seconds.
 
 ### 🛠 Improvements
 
-- Faster split times in testing, with improvements up to ~40% on some setups
-- Better Apple Silicon/CoreML behavior
-- Lower memory and post-processing overhead during splits
-- More reliable acceleration handling across platforms
-
-### 🐛 Fixes
-
-- Improved fallback behavior when a GPU/provider path is unhealthy
-- More consistent splitting behavior across different machines
+- Clearer duration readouts and cue validation for custom sections.
+- Follow extraction through **Prepare → Separate → Export**.
 
 ---
 
@@ -42,8 +36,9 @@ improvements to split performance and acceleration reliability.
 
 ### ⚠️ Notes
 
-- Acceleration setting changes apply to the next extraction without restarting Stemmer
-- Depending on your machine and model, `CPU only` may still be faster than GPU-backed acceleration
+- Exports no longer overwrite existing WAVs. Choose a fresh output folder or
+  move the previous files before repeating an export.
+- If you've already extracted stems, restart Stemmer after changing acceleration settings.
 - Intel macOS builds are not currently published with the current ONNX Runtime setup; macOS releases target Apple Silicon
 
 ### ⚠️ macOS Security Notice

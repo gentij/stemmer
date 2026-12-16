@@ -2,7 +2,7 @@
 
 A beautiful desktop application for separating audio tracks into individual stems using AI-powered source separation.
 
-![Stemmer Logo](./public/stemmer_logo.svg)
+![Stemmer retro cassette workstation with a tape bay, four-stem mixer, and recent exports](./docs/Stemmer.png)
 
 ## Features
 
@@ -14,32 +14,6 @@ A beautiful desktop application for separating audio tracks into individual stem
 - 📁 Reopen recent exports
 - ⚙️ Customizable settings
 
-## Screenshots & Demo
-
-Stemmer features a **retro cassette-inspired UI** with five color palettes. The demo and screenshots below show the earlier v0.1.1 layout.
-
-### 🎥 Demo Video (Retro Theme)
-
-👉 [Watch the demo video](https://github.com/gentij/stemmer/releases/download/v0.1.1/demo-retro.mp4)
-
-### 🎨 Retro Theme – Color Variants
-
-Each screenshot below showcases the **retro theme** in a different color palette:
-
-- **Purple Dream**
-- **Ocean Blue**
-- **Sunset Orange**
-- **Mint Green**
-- **Hot Pink**
-
-| Theme | Preview |
-|-----|--------|
-| Purple Dream | ![Purple Dream](https://github.com/gentij/stemmer/releases/download/v0.1.1/stemmer_purple_dream.png) |
-| Ocean Blue | ![Ocean Blue](https://github.com/gentij/stemmer/releases/download/v0.1.1/stemmer_ocean_blue.png) |
-| Sunset Orange | ![Sunset Orange](https://github.com/gentij/stemmer/releases/download/v0.1.1/stemmer_sunset_orange.png) |
-| Mint Green | ![Mint Green](https://github.com/gentij/stemmer/releases/download/v0.1.1/stemmer_mint_green.png) |
-| Hot Pink | ![Hot Pink](https://github.com/gentij/stemmer/releases/download/v0.1.1/stemmer_hot_pink.png) |
-
 ## Download
 
 👉 **[Download the latest release](https://github.com/gentij/stemmer/releases/latest)**
@@ -49,8 +23,8 @@ Each screenshot below showcases the **retro theme** in a different color palette
 ### Prerequisites
 
 - Node.js 18+ and pnpm
-- Rust (latest stable)
-- System dependencies for [Tauri](https://tauri.app/v1/guides/getting-started/prerequisites)
+- Rust 1.98.0
+- System dependencies for [Tauri 2](https://v2.tauri.app/start/prerequisites/)
 
 ### Setup
 
@@ -79,7 +53,7 @@ pnpm tauri build
 A short section can run fewer inference windows, but Stemmer still decodes
 the input and the first extraction may need to download the model. Selecting
 fewer stems writes fewer WAV files without reducing Demucs inference per window.
-Acceleration settings changes apply to the next extraction without restarting Stemmer.
+If you've already extracted stems, restart Stemmer after changing acceleration settings.
 
 ### Verify extraction
 
