@@ -1,13 +1,17 @@
 <template>
-  <div class="flex flex-col items-center w-[110px]">
+  <div class="flex items-center" :class="compact ? 'gap-1.5 sm:gap-2' : 'flex-col w-[110px]'">
     <div
       ref="knob"
-      class="relative w-16 h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center cursor-grab select-none outline-none mx-auto"
+      class="relative rounded-full flex items-center justify-center cursor-grab select-none mx-auto"
+      :class="compact ? 'size-8 sm:size-10' : 'w-16 h-16 md:w-20 md:h-20'"
       :style="{ transform: `rotate(${angle}deg)` }"
       @pointerdown="onPointerDown"
       @keydown="onKeyDown"
       tabindex="0"
       role="slider"
+      aria-label="Theme"
+      :aria-valuemin="0"
+      :aria-valuemax="themeCount - 1"
       :aria-valuenow="currentIndex"
       :aria-valuetext="currentThemeName"
     >
@@ -20,7 +24,7 @@
           :style="innerStyle"
         >
           <div
-            class="w-0.5 h-4 bg-white rounded-sm transform translate-y-[-40%]"
+            class="w-0.5 h-[38%] bg-white rounded-sm transform translate-y-[-40%]"
             :style="markerStyle"
           ></div>
         </div>
@@ -28,18 +32,18 @@
     </div>
     
     <div
-      class="mt-2 px-3 py-1 border rounded-md w-full flex items-center justify-center"
+      class="theme-readout px-2 py-1 border rounded-md place-items-center text-xs font-mono font-medium text-center whitespace-nowrap"
+      :class="compact ? 'hidden sm:grid' : 'grid mt-2 w-full'"
+      aria-hidden="true"
       :style="{
         borderColor: currentTheme?.infoBorder || '#251248',
         backgroundColor: currentTheme?.infoBg || '#0D0D0D',
+        color: currentTheme?.tapeAccent || '#F6C2FF',
       }"
     >
-      <span
-        class="text-xs font-mono font-medium text-center whitespace-nowrap"
-        :style="{ color: currentTheme?.tapeAccent || '#F6C2FF' }"
-      >
-        {{ currentThemeName }}
-      </span>
+      <!-- Let the widest name size the readout without moving the knob while turning it. -->
+      <span v-for="theme in themes" :key="theme.id" class="theme-label-measure">{{ theme.name }}</span>
+      <span>{{ currentThemeName }}</span>
     </div>
   </div>
 </template>
@@ -49,7 +53,7 @@ import { ref, onMounted, computed, watch, nextTick } from "vue";
 import type { CassetteTheme } from "@/types/retro/cassete.interface";
 
 const props = withDefaults(
-  defineProps<{ themes: CassetteTheme[]; currentThemeId?: string }>(),
+  defineProps<{ themes: CassetteTheme[]; currentThemeId?: string; compact?: boolean }>(),
   {
     themes: () => [],
     currentThemeId: "",
@@ -219,3 +223,8 @@ const markerStyle = computed(() => {
   };
 });
 </script>
+
+<style scoped>
+.theme-readout > span { grid-area: 1 / 1; }
+.theme-label-measure { visibility: hidden; }
+</style>

@@ -1,10 +1,10 @@
 <template>
   <Motion
     as="div"
-    class="w-full aspect-[17/10] rounded-3xl border-2 shadow-[-4px_8px_16px_0_rgba(255,255,255,0.16)] relative overflow-hidden"
+    class="w-full aspect-[17/10] rounded-xl border shadow-[0_4px_10px_#0009,inset_0_1px_#ffffff2b] relative overflow-hidden"
     :style="{
-      borderColor: theme.borderColor,
-      backgroundColor: theme.housingColor,
+      borderColor: 'color-mix(in srgb, var(--deck-trim) 68%, var(--deck-edge))',
+      backgroundColor: 'color-mix(in srgb, var(--deck-housing) 64%, var(--deck-panel))',
     }"
     :animate="wobbleAnimation"
     :transition="{
@@ -14,7 +14,7 @@
     }"
   >
     <!-- Horizontal Lines Pattern -->
-    <div class="absolute inset-0 flex flex-col justify-between">
+    <div class="absolute inset-0 flex flex-col justify-between opacity-55">
       <div
         v-for="i in 18"
         :key="i"
@@ -29,9 +29,6 @@
         :theme="theme"
         :is-playing="isPlaying"
         :is-skipping="isSkipping"
-        @toggle="$emit('toggle')"
-        @back="$emit('back')"
-        @forward="$emit('forward')"
       />
     </div>
 
@@ -54,6 +51,7 @@
 
     <!-- Light Reflection Sweep -->
     <Motion
+      v-if="animationsEnabled"
       class="absolute inset-0 pointer-events-none z-10"
       :animate="{
         x: ['-50%', '150%'],
@@ -100,8 +98,6 @@ const props = defineProps<{
   trackName: string;
   isSkipping?: boolean;
 }>();
-
-defineEmits<{ (e: "toggle"): void; (e: "back"): void; (e: "forward"): void }>();
 
 import { useSettingsStore } from "@/stores/settings.store";
 import { storeToRefs } from "pinia";

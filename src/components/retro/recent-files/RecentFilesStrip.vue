@@ -1,90 +1,77 @@
 <template>
-  <div
-    v-if="recentFiles.length > 0"
-    class="w-full"
-  >
-    <div class="flex items-center gap-2 mb-3">
-      <p
-        class="text-sm font-mono opacity-70"
-        :style="{ color: theme.borderColor }"
-      >
-        RECENT FILES
-      </p>
-      <div
-        class="flex-1 h-px"
-        :style="{ backgroundColor: `${theme.borderColor}40` }"
-      ></div>
-    </div>
-    <div class="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+  <section class="history" aria-labelledby="history-label">
+    <h2 id="history-label">Recent<br />exports</h2>
+    <p v-if="!recentFiles.length" class="empty-history">Exported tracks will appear here</p>
+    <div v-else class="history-strip">
       <button
         v-for="file in recentFiles"
-        :key="file.path"
+        :key="recentFileKey(file)"
+        type="button"
+        :title="file.name"
+        :disabled="disabled"
         @click="$emit('fileSelected', file)"
-        class="flex-shrink-0 px-4 py-2 rounded-lg border-2 transition-all hover:scale-105"
-        :style="{
-          borderColor: `${theme.borderColor}60`,
-          backgroundColor: 'rgba(13, 13, 13, 0.6)',
-        }"
-        :class="{
-          'hover:border-opacity-100': true,
-        }"
       >
-        <div class="flex items-center gap-2">
-          <svg
-            class="w-4 h-4 flex-shrink-0"
-            :style="{ color: theme.tapeAccent }"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z"
-              :fill="theme.tapeAccent"
-              fill-opacity="0.6"
-            />
-            <path
-              d="M14 2V8H20"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <span
-            class="text-sm font-mono truncate max-w-[200px]"
-            :style="{ color: theme.borderColor }"
-          >
-            {{ file.name }}
-          </span>
-        </div>
+        <span class="history-name">{{ file.name }}</span>
+        <span class="history-details">
+          {{ file.range ? `${formatClockInput(file.range.startMs)} – ${formatClockInput(file.range.endMs)}` : "Whole track" }}
+          · {{ file.stems && file.stems.length !== 4 ? file.stems.map(({ stem }) => stem).join(", ") : "All stems" }}
+        </span>
       </button>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
-import type { CassetteTheme } from "@/types/retro/cassete.interface";
+import { recentFileKey, type RecentFile } from "@/composables/useRecentFiles";
+import { formatClockInput } from "@/lib/extraction-validation";
 
-interface Props {
-  theme: CassetteTheme;
-  recentFiles: Array<{ path: string; name: string; outputPath?: string; processedAt: number }>;
-}
-
-defineProps<Props>();
-
-defineEmits<{
-  (e: "fileSelected", file: { path: string; outputPath?: string }): void;
-}>();
+defineProps<{ recentFiles: RecentFile[]; disabled?: boolean }>();
+defineEmits<{ (e: "fileSelected", file: RecentFile): void }>();
 </script>
 
 <style scoped>
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+.history {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 2vw, 24px);
+  height: 100%;
 }
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
+h2, .empty-history, button {
+  font: 600 .7rem/1.3 ui-monospace, monospace;
 }
+h2 {
+  color: var(--deck-accent);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.empty-history { color: var(--deck-muted); }
+.history-strip {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  height: 100%;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--deck-edge) transparent;
+  padding: 2px;
+}
+button {
+  flex: 0 0 auto;
+  display: grid;
+  max-width: min(250px, 100%);
+  padding: 4px 8px;
+  border: 1px solid var(--deck-edge);
+  border-radius: 3px;
+  text-align: left;
+  background: var(--deck-well);
+  color: var(--deck-ink);
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--deck-accent); }
+button:focus-visible { outline: 1px solid var(--deck-accent); outline-offset: 1px; }
+button:disabled { opacity: .48; cursor: not-allowed; }
+.history-name, .history-details { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.history-details { color: var(--deck-muted); font-size: .63rem; }
 </style>
-

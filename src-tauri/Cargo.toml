@@ -1,6 +1,6 @@
 [package]
 name = "stemmer"
-version = "0.2.0"
+version = "0.3.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -31,13 +31,13 @@ tokio = { version = "1", features = ["fs"] }
 urlencoding = "2"
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
-stem-splitter-core = { version = "1.2.0", default-features = false, features = ["coreml", "xnnpack"] }
+stem-splitter-core = { version = "1.3.0", default-features = false, features = ["coreml", "xnnpack"] }
 
 [target.'cfg(all(target_os = "macos", target_arch = "x86_64"))'.dependencies]
-stem-splitter-core = { version = "1.2.0", default-features = false, features = ["xnnpack"] }
+stem-splitter-core = { version = "1.3.0", default-features = false, features = ["xnnpack"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-stem-splitter-core = { version = "1.2.0", default-features = false, features = ["cuda", "directml", "onednn", "xnnpack"] }
+stem-splitter-core = { version = "1.3.0", default-features = false, features = ["cuda", "directml", "onednn", "xnnpack"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-stem-splitter-core = { version = "1.2.0", default-features = false, features = ["cuda", "onednn", "xnnpack"] }
+stem-splitter-core = { version = "1.3.0", default-features = false, features = ["cuda", "onednn", "xnnpack"] }

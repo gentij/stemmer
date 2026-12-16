@@ -1,10 +1,18 @@
 import { defineStore } from "pinia";
 import { useAudioCoreStore } from "./audio-core.store";
 import { useSettingsStore } from "./settings.store";
-import { splitStems } from "@/services/splitter.service";
+import { extractStems, type ExtractStemsParams } from "@/services/splitter.service";
+import { STEM_IDS, type ExtractionResult } from "@/types/extraction";
+import { useRecentFiles } from "@/composables/useRecentFiles";
 import { listen } from "@tauri-apps/api/event";
 
 export type ProcessingStatus = "idle" | "downloading" | "processing" | "writing" | "finished" | "error";
+
+type NativeProgress =
+  | { kind: "download"; downloaded: number; total: number }
+  | { kind: "stage"; stage: string }
+  | { kind: "chunks"; done: number; total: number; percent: number }
+  | { kind: "writing"; stem: string; percent: number };
 
 interface ProgressState {
   status: ProcessingStatus;
@@ -13,6 +21,7 @@ interface ProgressState {
   totalBytes: number;
   
   currentStage: string;
+  chunkPercent: number | null;
   
   currentStem: string;
   writingPercent: number;
@@ -20,8 +29,7 @@ interface ProgressState {
   errorMessage: string;
   
   outputPath: string;
-  
-  unlistenFn: (() => void) | null;
+  result: ExtractionResult | null;
 }
 
 export const useSplitterToolStore = defineStore("splitterTool", {
@@ -30,11 +38,12 @@ export const useSplitterToolStore = defineStore("splitterTool", {
     downloadedBytes: 0,
     totalBytes: 0,
     currentStage: "",
+    chunkPercent: null,
     currentStem: "",
     writingPercent: 0,
     errorMessage: "",
     outputPath: "",
-    unlistenFn: null,
+    result: null,
   }),
 
   getters: {
@@ -64,118 +73,86 @@ export const useSplitterToolStore = defineStore("splitterTool", {
 
   actions: {
     resetProgress() {
-      if (this.unlistenFn) {
-        this.unlistenFn();
-        this.unlistenFn = null;
-      }
+      if (this.isProcessing) return;
       this.status = "idle";
       this.downloadedBytes = 0;
       this.totalBytes = 0;
       this.currentStage = "";
+      this.chunkPercent = null;
       this.currentStem = "";
       this.writingPercent = 0;
       this.errorMessage = "";
       this.outputPath = "";
-    },
-
-    cancel() {
-      if (this.unlistenFn) {
-        this.unlistenFn();
-        this.unlistenFn = null;
-      }
-      this.status = "idle";
-      this.downloadedBytes = 0;
-      this.totalBytes = 0;
-      this.currentStage = "";
-      this.currentStem = "";
-      this.writingPercent = 0;
-      this.errorMessage = "";
-      // Keep outputPath in case user wants to retry
+      this.result = null;
     },
 
     async split() {
       const audioStore = useAudioCoreStore();
       const settingsStore = useSettingsStore();
-      
-      const input = audioStore.audioPath;
-      if (!input) {
-        console.warn("No audioPath set; split requires a filesystem path.");
-        return;
-      }
-
-      if (!settingsStore.hasValidOutputDirectory) {
-        this.status = "error";
-        this.errorMessage = "Please configure an output directory in settings.";
-        return;
-      }
-
-      this.resetProgress();
-      this.status = "downloading";
-
-      const unlisten = await listen("split-progress", (evt) => {
-        if (this.status === "idle") {
-          return;
-        }
-
-        const payload = evt.payload as any;
-
-        switch (payload.kind) {
-          case "download":
-            this.status = "downloading";
-            this.downloadedBytes = payload.downloaded || 0;
-            this.totalBytes = payload.total || 0;
-            break;
-
-          case "stage":
-            this.status = "processing";
-            this.currentStage = payload.stage || "";
-            break;
-
-          case "writing":
-            this.status = "writing";
-            this.currentStem = payload.stem || "";
-            this.writingPercent = payload.percent || 0;
-            break;
-
-          case "finished":
-            this.status = "finished";
-            this.outputPath = payload.output_path || settingsStore.outputDirectory;
-            break;
-
-          default:
-            break;
-        }
+      if (!audioStore.audioPath) return;
+      return await this.extract({
+        input: audioStore.audioPath,
+        output: settingsStore.outputDirectory,
+        range: null,
+        stems: [...STEM_IDS],
+        acceleration: {
+          mode: settingsStore.accelerationMode,
+          preferredProvider: settingsStore.preferredProvider,
+        },
       });
+    },
 
-      this.unlistenFn = unlisten;
-
+    async extract(params: ExtractStemsParams): Promise<ExtractionResult | null> {
+      if (this.isProcessing) return null;
+      if (!useSettingsStore().hasValidOutputDirectory) {
+        this.status = "error";
+        this.errorMessage = "Choose an output folder in Settings before extracting.";
+        return null;
+      }
+      this.resetProgress();
+      this.status = "processing";
+      let unlisten: (() => void) | undefined;
+      let active = true;
       try {
-        const result = await splitStems({ 
-          input, 
-          output: settingsStore.outputDirectory,
-          acceleration: {
-            mode: settingsStore.accelerationMode,
-            preferredProvider: settingsStore.preferredProvider,
-          },
+        unlisten = await listen<NativeProgress>("split-progress", ({ payload }) => {
+          if (!active) return;
+          switch (payload.kind) {
+            case "download":
+              this.status = "downloading";
+              this.downloadedBytes = payload.downloaded;
+              this.totalBytes = payload.total;
+              break;
+            case "stage":
+              this.status = "processing";
+              this.currentStage = payload.stage;
+              this.chunkPercent = null;
+              break;
+            case "chunks":
+              this.status = "processing";
+              this.currentStage = "infer";
+              this.chunkPercent = Math.round(payload.percent);
+              break;
+            case "writing":
+              this.status = "writing";
+              this.currentStem = payload.stem;
+              this.writingPercent = Math.round(payload.percent);
+              break;
+          }
         });
-        
-        const isNotTerminalState = !["finished", "error"].includes(this.status as ProcessingStatus);
-        if (isNotTerminalState) {
-          this.status = "finished";
-          this.outputPath = result || settingsStore.outputDirectory;
-        }
-      } catch (error: any) {
-        // Only set error if we're still in a processing state (not cancelled or already finished)
-        const isProcessingState = ["downloading", "processing", "writing"].includes(this.status);
-        if (isProcessingState) {
-          this.status = "error";
-          this.errorMessage = error?.message || error?.toString() || "An unknown error occurred";
-        }
+        const result = await extractStems(params);
+        const name = params.input.split(/[\\/]/).pop() || params.input;
+        useRecentFiles().addRecentFile(params.input, name, result);
+        this.result = result;
+        this.outputPath = result.outputPath;
+        this.status = "finished";
+        return result;
+      } catch (error: unknown) {
+        this.status = "error";
+        this.errorMessage = error instanceof Error ? error.message : String(error);
+        return null;
       } finally {
-        if (this.unlistenFn === unlisten) {
-          unlisten();
-          this.unlistenFn = null;
-        }
+        active = false;
+        unlisten?.();
       }
     },
   },

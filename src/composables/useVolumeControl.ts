@@ -17,7 +17,13 @@ export function useVolumeControl(options: VolumeControlOptions) {
   function handleVolumeInput(value: number) {
     displayVolume.value = value;
 
-    if (isDragging.value && Math.abs(value - lastEmittedVolume) >= 1) {
+    if (!isDragging.value) {
+      onVolumeFinal?.(value);
+      lastEmittedVolume = value;
+      return;
+    }
+
+    if (Math.abs(value - lastEmittedVolume) >= 1) {
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
       }

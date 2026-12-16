@@ -5,6 +5,7 @@ import router from "./router";
 import Toast from "vue-toastification";
 import "vue-toastification/dist/index.css";
 import "./assets/main.css";
+import "./assets/retro-deck.css";
 import { TOAST_CONFIG } from "./constants/toast";
 
 const app = createApp(App);

@@ -1,104 +1,58 @@
+<template>
+  <div class="switch-bank">
+    <label class="switch-row">
+      <span><strong>Animations</strong><small>Movement on the deck and in its displays</small></span>
+      <input type="checkbox" class="sr-only" :checked="animationsEnabled" @change="$emit('animationsToggle', ($event.target as HTMLInputElement).checked)" />
+      <span class="switch-toggle" aria-hidden="true"><i></i></span>
+    </label>
+    <label class="switch-row">
+      <span><strong>Sound effects</strong><small>Cassette and deck feedback sounds</small></span>
+      <input type="checkbox" class="sr-only" :checked="soundEnabled" @change="$emit('soundToggle', ($event.target as HTMLInputElement).checked)" />
+      <span class="switch-toggle" aria-hidden="true"><i></i></span>
+    </label>
+  </div>
+</template>
+
 <script setup lang="ts">
-import type { CassetteTheme } from "@/types/retro/cassete.interface";
-
-interface Props {
-  theme: CassetteTheme;
-  animationsEnabled: boolean;
-  soundEnabled: boolean;
-}
-
-defineProps<Props>();
-
+defineProps<{ animationsEnabled: boolean; soundEnabled: boolean }>();
 defineEmits<{
   (e: "animationsToggle", enabled: boolean): void;
   (e: "soundToggle", enabled: boolean): void;
 }>();
 </script>
 
-<template>
-  <div
-    class="rounded-xl border-2 p-6"
-    :style="{
-      borderColor: theme.windowStroke,
-      backgroundColor: theme.windowBg,
-    }"
-  >
-    <div 
-      class="text-sm font-mono uppercase tracking-wider mb-6"
-      :style="{ color: theme.tapeAccent }"
-    >
-      BEHAVIOR CONTROLS
-    </div>
-    
-    <div class="space-y-6">
-      <div class="flex items-center justify-between">
-        <div>
-          <div 
-            class="font-mono text-sm font-medium mb-1"
-            :style="{ color: theme.tapeAccent }"
-          >
-            ANIMATIONS
-          </div>
-          <div 
-            class="text-xs font-mono opacity-60"
-            :style="{ color: theme.borderColor }"
-          >
-            Enable popup effects
-          </div>
-        </div>
-        <button
-          @click="$emit('animationsToggle', !animationsEnabled)"
-          class="relative w-14 h-7 rounded-full border-2 transition-all focus:outline-none"
-          :style="{
-            borderColor: animationsEnabled ? theme.borderColor : theme.controlBorder,
-            backgroundColor: animationsEnabled ? theme.borderColor : theme.controlBg,
-          }"
-        >
-          <div
-            class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full border transition-all"
-            :style="{
-              transform: animationsEnabled ? 'translateX(28px)' : 'translateX(0)',
-              borderColor: theme.windowBg,
-              backgroundColor: animationsEnabled ? theme.tapeAccent : theme.windowBg,
-            }"
-          ></div>
-        </button>
-      </div>
-
-      <div class="flex items-center justify-between">
-        <div>
-          <div 
-            class="font-mono text-sm font-medium mb-1"
-            :style="{ color: theme.tapeAccent }"
-          >
-            SOUND EFFECTS
-          </div>
-          <div 
-            class="text-xs font-mono opacity-60"
-            :style="{ color: theme.borderColor }"
-          >
-            Cassette insert sounds
-          </div>
-        </div>
-        <button
-          @click="$emit('soundToggle', !soundEnabled)"
-          class="relative w-14 h-7 rounded-full border-2 transition-all focus:outline-none"
-          :style="{
-            borderColor: soundEnabled ? theme.borderColor : theme.controlBorder,
-            backgroundColor: soundEnabled ? theme.borderColor : theme.controlBg,
-          }"
-        >
-          <div
-            class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full border transition-all"
-            :style="{
-              transform: soundEnabled ? 'translateX(28px)' : 'translateX(0)',
-              borderColor: theme.windowBg,
-              backgroundColor: soundEnabled ? theme.tapeAccent : theme.windowBg,
-            }"
-          ></div>
-        </button>
-      </div>
-    </div>
-  </div>
-</template>
-
+<style scoped>
+.switch-bank { display: grid; gap: 7px; }
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--deck-edge);
+  border-radius: 3px;
+  background: var(--deck-well);
+  cursor: pointer;
+  font: .75rem/1.4 ui-monospace, monospace;
+}
+small { display: block; color: var(--deck-muted); }
+.switch-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  flex: 0 0 36px;
+  height: 19px;
+  padding: 2px;
+  border: 1px solid var(--deck-edge);
+  border-radius: 3px;
+  background: var(--deck-base);
+}
+.switch-toggle i {
+  grid-column: 1;
+  border-radius: 2px;
+  background: var(--deck-edge);
+  box-shadow: inset 0 1px #ffffff40;
+}
+input:checked + .switch-toggle i { grid-column: 2; background: var(--deck-accent); }
+.switch-row:has(:focus-visible) { outline: 2px solid var(--deck-accent); outline-offset: 2px; }
+</style>

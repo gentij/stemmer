@@ -1,160 +1,53 @@
 <template>
-  <div class="w-full max-w-3xl">
-    <div
-      class="border-2 rounded-3xl p-6 md:p-8 shadow-[-4px_8px_16px_0_rgba(255,255,255,0.16)] relative overflow-hidden"
-      :style="{ 
-        borderColor: theme.borderColor,
-        backgroundColor: theme.housingColor,
-      }"
-    >
-      <div class="absolute inset-0 flex flex-col justify-between opacity-30">
+  <div
+    class="processing-bay"
+    :data-animations="animationsEnabled ? 'on' : 'off'"
+  >
+    <div class="processing-head">
+      <div class="processing-reel" aria-hidden="true">
+        <CassetteReel class="processing-wheel" :theme="theme" :is-playing="animationsEnabled" />
+      </div>
+      <div class="processing-copy" role="status">
+        <h3>{{ deckProgress.label }}</h3>
+        <p>{{ deckProgress.detail }}</p>
+      </div>
+      <span class="processing-led" aria-hidden="true" />
+    </div>
+
+    <div class="progress-readout">
+      <div class="progress-label">
+        <span>{{ progressLabel }}</span>
+        <span v-if="progressKnown">{{ progressValue }}%</span>
+        <span v-else>WORKING</span>
+      </div>
+      <div
+        class="progress-track"
+        role="progressbar"
+        :aria-label="progressLabel"
+        :aria-valuemin="progressKnown ? 0 : undefined"
+        :aria-valuemax="progressKnown ? 100 : undefined"
+        :aria-valuenow="progressKnown ? progressValue : undefined"
+        :aria-valuetext="progressKnown ? `${progressValue}%` : 'Progress unavailable'"
+      >
         <div
-          v-for="i in 12"
-          :key="i"
-          class="w-full h-[8%]"
-          :style="{ backgroundColor: theme.lineColor }"
-        ></div>
+          class="progress-fill"
+          :class="{ indeterminate: !progressKnown }"
+          :style="progressKnown ? { width: `${progressValue}%` } : undefined"
+        />
       </div>
+    </div>
 
-      <div class="absolute top-2 left-2">
-        <CassetteScrew :theme="theme" gradient-id="processing-screw-1" />
-      </div>
-      <div class="absolute top-2 right-2">
-        <CassetteScrew :theme="theme" gradient-id="processing-screw-2" />
-      </div>
-      <div class="absolute bottom-2 left-2">
-        <CassetteScrew :theme="theme" gradient-id="processing-screw-3" />
-      </div>
-      <div class="absolute bottom-2 right-2">
-        <CassetteScrew :theme="theme" gradient-id="processing-screw-4" />
-      </div>
-
-      <div class="relative z-10 flex flex-col gap-6">
-        <div
-          class="rounded-xl border-2 p-4 md:p-6"
-          :style="{
-            borderColor: theme.windowStroke,
-            backgroundColor: theme.windowBg,
-          }"
-        >
-          <div class="flex items-center justify-between gap-4 mb-4">
-            <div class="flex items-center gap-3">
-              <div class="w-16 h-16 flex-shrink-0">
-                <CassetteReel class="w-full h-full" :theme="theme" :is-playing="true" />
-              </div>
-              <div>
-                <h3 class="text-white font-bold text-sm md:text-base uppercase tracking-wider">
-                  {{ statusLabel }}
-                </h3>
-                <p
-                  class="text-xs md:text-sm font-mono"
-                  :style="{ color: theme.tapeAccent }"
-                >
-                  {{ displayMessage }}
-                </p>
-              </div>
-            </div>
-            <button
-              v-if="showCancelButton"
-              @click="$emit('cancel')"
-              class="px-4 py-2 rounded-lg border-2 transition-all hover:scale-105 active:scale-95 text-sm font-mono font-medium"
-              :style="{
-                borderColor: theme.borderColor,
-                backgroundColor: 'transparent',
-                color: theme.borderColor,
-              }"
-            >
-              Cancel
-            </button>
-          </div>
-
-          <div class="space-y-2">
-            <!-- Progress bar for downloading and writing (where we have actual progress) -->
-            <template v-if="status === 'downloading' || status === 'writing'">
-              <div class="flex items-center justify-between text-xs text-white/70 mb-1">
-                <span class="font-mono">{{ progressLabel }}</span>
-                <span class="font-mono font-bold" :style="{ color: theme.borderColor }">
-                  {{ progressValue }}%
-                </span>
-              </div>
-              <div
-                class="h-3 md:h-4 rounded-full overflow-hidden border"
-                :style="{
-                  borderColor: theme.controlBorder,
-                  backgroundColor: theme.controlBg,
-                }"
-              >
-                <div
-                  class="h-full transition-all duration-300 ease-out relative"
-                  :style="{
-                    width: `${progressValue}%`,
-                    background: `linear-gradient(90deg, ${theme.borderColor} 0%, ${theme.tapeAccent} 100%)`,
-                  }"
-                >
-                  <div
-                    class="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-shimmer"
-                  ></div>
-                </div>
-              </div>
-            </template>
-            
-            <template v-else-if="status === 'processing'">
-              <div class="flex items-center justify-between text-xs text-white/70 mb-3">
-                <span class="font-mono">{{ progressLabel }}</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <div
-                  v-for="(step, index) in processingSteps"
-                  :key="index"
-                  class="flex-1 flex flex-col items-center gap-2"
-                >
-                  <div
-                    class="w-3 h-3 rounded-full border-2 transition-all"
-                    :style="{
-                      borderColor: step.active ? theme.borderColor : `${theme.borderColor}40`,
-                      backgroundColor: step.active ? theme.borderColor : `${theme.borderColor}15`,
-                      boxShadow: step.active ? `0 0 8px ${theme.borderColor}60` : `0 0 2px ${theme.borderColor}20`,
-                    }"
-                  >
-                    <div
-                      v-if="step.active"
-                      class="w-full h-full rounded-full animate-pulse"
-                      :style="{ backgroundColor: theme.tapeAccent }"
-                    ></div>
-                  </div>
-                  <span
-                    class="text-xs font-mono text-center"
-                    :style="{
-                      color: step.active ? theme.tapeAccent : `${theme.borderColor}70`,
-                      opacity: step.active ? 1 : 0.7,
-                    }"
-                  >
-                    {{ step.label }}
-                  </span>
-                </div>
-              </div>
-            </template>
-          </div>
-        </div>
-
-        <div
-          v-if="showStageDisplay"
-          class="rounded-xl border-2 p-4"
-          :style="{
-            borderColor: theme.infoBorder,
-            backgroundColor: theme.infoBg,
-          }"
-        >
-          <div class="flex items-center gap-3">
-            <div
-              class="w-2 h-2 rounded-full animate-pulse"
-              :style="{ backgroundColor: theme.borderColor }"
-            ></div>
-            <p class="text-white/90 text-xs md:text-sm font-mono">
-              {{ humanFriendlyMessage }}
-            </p>
-          </div>
-        </div>
+    <div class="stage-row" role="group" aria-label="Processing stages">
+      <div
+        v-for="step in deckProgress.phases"
+        :key="step.id"
+        class="stage"
+        :class="`stage-${step.state}`"
+        :aria-current="step.state === 'active' ? 'step' : undefined"
+      >
+        <span class="stage-lamp" aria-hidden="true" />
+        <span>{{ step.label }}</span>
+        <small>{{ step.state }}</small>
       </div>
     </div>
   </div>
@@ -162,147 +55,160 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { storeToRefs } from "pinia";
 import type { CassetteTheme } from "@/types/retro/cassete.interface";
 import type { ProcessingStatus } from "@/stores/splitter-tool.store";
 import CassetteReel from "@/components/retro/cassette/CassetteReel.vue";
-import CassetteScrew from "@/components/retro/cassette/CassetteScrew.vue";
+import { useSettingsStore } from "@/stores/settings.store";
+import { mapDeckProgress } from "@/lib/deck-progress";
 
 interface Props {
   theme: CassetteTheme;
   status: ProcessingStatus;
-  message: string;
   progress?: number;
   currentStage?: string;
   currentStem?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  progress: 0,
   currentStage: "",
   currentStem: "",
 });
 
-const statusLabel = computed(() => {
-  switch (props.status) {
-    case "downloading":
-      return "Downloading";
-    case "processing":
-      return "Processing";
-    case "writing":
-      return "Writing";
-    default:
-      return "Processing";
-  }
-});
+const { animationsEnabled } = storeToRefs(useSettingsStore());
 
-const progressValue = computed(() => {
-  return Math.max(0, Math.min(100, props.progress || 0));
-});
+const deckProgress = computed(() =>
+  mapDeckProgress(props.status, props.currentStage, props.progress, props.currentStem),
+);
 
-const progressLabel = computed(() => {
-  switch (props.status) {
-    case "downloading":
-      return "Model Download";
-    case "processing":
-      return "Audio Analysis";
-    case "writing":
-      return props.currentStem ? `Writing ${props.currentStem}` : "Writing Stems";
-    default:
-      return "Progress";
-  }
-});
+const progressValue = computed(() => deckProgress.value.percent);
+const progressKnown = computed(() => deckProgress.value.percent !== undefined);
 
-const displayMessage = computed(() => {
-  if (props.status === "writing" && props.currentStem) {
-    return `Saving ${props.currentStem.toUpperCase()} stem...`;
-  }
-  return props.message || "Initializing...";
-});
+const progressLabel = computed(() => deckProgress.value.percent === undefined
+  ? deckProgress.value.label
+  : `${deckProgress.value.label} progress`);
 
-const showStageDisplay = computed(() => {
-  return props.status === "processing" && props.currentStage;
-});
-
-const showCancelButton = computed(() => {
-  return props.status === "downloading" || props.status === "processing" || props.status === "writing";
-});
-
-const processingSteps = computed(() => {
-  const stage = props.currentStage?.toLowerCase() || "";
-  
-  const steps = [
-    { label: "Load", active: stage.includes("load") || stage.includes("preprocess") || stage.includes("resolve") || (!stage && props.status === "processing") },
-    { label: "Analyze", active: stage.includes("analyze") || stage.includes("read") || stage.includes("engine") },
-    { label: "Separate", active: stage.includes("separate") || stage.includes("infer") || stage.includes("extract") },
-    { label: "Prepare", active: stage.includes("prepare") || stage.includes("postprocess") || stage.includes("finalize") },
-  ];
-  
-  if (!stage && props.status === "processing") {
-    return steps.map((s, i) => ({ ...s, active: i === 0 }));
-  }
-  
-  return steps;
-});
-
-const humanFriendlyMessage = computed(() => {
-  if (!props.currentStage) {
-    return "Initializing audio processing...";
-  }
-  
-  const stage = props.currentStage.toLowerCase();
-  
-  const stageMessages: Record<string, string> = {
-    "resolve_model": "Loading AI model into memory",
-    "engine_preload": "Preparing audio processing engine",
-    "read_audio": "Reading and analyzing audio file",
-    "infer": "Separating audio into individual stems",
-    "preprocess": "Preparing audio for analysis",
-    "postprocess": "Finalizing separated stems",
-  };
-  
-  if (stageMessages[stage]) {
-    return stageMessages[stage];
-  }
-  
-  if (stage.includes("resolve")) {
-    return "Loading AI model";
-  }
-  if (stage.includes("engine") || stage.includes("preload")) {
-    return "Initializing processing engine";
-  }
-  if (stage.includes("read")) {
-    return "Reading audio file";
-  }
-  if (stage.includes("infer") || stage.includes("separate")) {
-    return "Separating audio stems";
-  }
-  if (stage.includes("prepare") || stage.includes("postprocess")) {
-    return "Preparing final output";
-  }
-  
-  return stage
-    .replace(/_/g, " ")
-    .split(" ")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-});
-
-defineEmits<{
-  (e: "cancel"): void;
-}>();
 </script>
 
 <style scoped>
-@keyframes shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
+.processing-bay {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(12px, 2.5vw, 32px);
+  border: 1px solid var(--deck-edge);
+  border-radius: 4px;
+  background: var(--deck-well);
+  color: var(--deck-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-
-.animate-shimmer {
-  animation: shimmer 2s infinite;
+.processing-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--deck-edge);
 }
+.processing-reel { width: 40px; height: 40px; flex: 0 0 40px; }
+.processing-reel > .processing-wheel { width: 100%; height: 100%; }
+.processing-copy { min-width: 0; }
+.processing-copy h3 {
+  margin: 0;
+  color: var(--deck-light);
+  font-size: .85rem;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.processing-copy p {
+  margin: 2px 0 0;
+  color: var(--deck-accent);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+.processing-led {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  flex: 0 0 6px;
+  border: 1px solid var(--deck-accent);
+  border-radius: 50%;
+  background: var(--deck-accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--deck-accent) 70%, transparent);
+}
+.progress-readout { display: grid; gap: 4px; }
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  color: var(--deck-muted);
+  font-size: .61rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.progress-label span:last-child { color: var(--deck-accent); font-weight: 700; }
+.progress-track {
+  position: relative;
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid var(--deck-edge);
+  background: var(--deck-well);
+}
+.progress-fill {
+  height: 100%;
+  background: var(--deck-accent);
+  transition: width 300ms ease-out;
+}
+.progress-fill.indeterminate {
+  width: 35%;
+  animation: progress-scan 1.4s ease-in-out infinite;
+}
+.stage-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.stage {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: var(--deck-muted);
+  font-size: .57rem;
+  text-transform: uppercase;
+}
+.stage small {
+  color: var(--deck-muted);
+  font-size: .57rem;
+  letter-spacing: .04em;
+}
+.stage-lamp {
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--deck-muted);
+  border-radius: 50%;
+}
+.stage-complete { color: var(--deck-light); }
+.stage-active { color: var(--deck-accent); }
+.stage-active small { color: var(--deck-accent); }
+.stage-complete .stage-lamp {
+  border-color: var(--deck-light);
+  background: var(--deck-light);
+}
+.stage-active .stage-lamp {
+  border-color: var(--deck-accent);
+  background: var(--deck-accent);
+}
+@keyframes progress-scan {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(300%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .processing-wheel :deep(.reel-rotor) { animation: none; }
+  .progress-fill { transition: none; }
+  .progress-fill.indeterminate { animation: none; width: 100%; opacity: .55; }
+}
+.processing-bay[data-animations="off"] .progress-fill {
+  animation: none;
+  transition: none;
+}
+.processing-bay[data-animations="off"] .progress-fill.indeterminate { width: 100%; opacity: .35; }
 </style>

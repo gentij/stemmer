@@ -123,51 +123,20 @@
   }
 }
 
-/* Custom Toast Styling - Universal theme colors */
+/* Toasts inherit the live deck palette, with distinct warning/error icons. */
 .Vue-Toastification__toast {
+  --toast-accent: var(--deck-accent);
   @apply backdrop-blur-md shadow-xl border-2 rounded-xl font-mono;
   min-height: 56px;
   padding: 14px 18px;
-  background: rgba(15, 15, 15, 0.95) !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  color: rgba(255, 255, 255, 0.95) !important;
+  background: var(--deck-panel) !important;
+  border-color: var(--deck-edge) !important;
+  color: var(--deck-ink) !important;
 }
 
-.Vue-Toastification__toast--success {
-  border-color: rgba(34, 197, 94, 0.6) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 0 8px rgba(34, 197, 94, 0.3) !important;
-}
-
-.Vue-Toastification__toast--success .Vue-Toastification__icon {
-  color: #22c55e !important;
-}
-
-.Vue-Toastification__toast--error {
-  border-color: rgba(239, 68, 68, 0.6) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 0 8px rgba(239, 68, 68, 0.3) !important;
-}
-
-.Vue-Toastification__toast--error .Vue-Toastification__icon {
-  color: #ef4444 !important;
-}
-
-.Vue-Toastification__toast--warning {
-  border-color: rgba(251, 146, 60, 0.6) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 0 8px rgba(251, 146, 60, 0.3) !important;
-}
-
-.Vue-Toastification__toast--warning .Vue-Toastification__icon {
-  color: #fb923c !important;
-}
-
-.Vue-Toastification__toast--info {
-  border-color: rgba(59, 130, 246, 0.6) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 0 8px rgba(59, 130, 246, 0.3) !important;
-}
-
-.Vue-Toastification__toast--info .Vue-Toastification__icon {
-  color: #3b82f6 !important;
-}
+.Vue-Toastification__toast--error { --toast-accent: #ff9b9b; }
+.Vue-Toastification__toast--warning { --toast-accent: #ffd08a; }
+.Vue-Toastification__icon { color: var(--toast-accent) !important; }
 
 .Vue-Toastification__toast-body {
   font-size: 13px;
@@ -178,7 +147,7 @@
 }
 
 .Vue-Toastification__close-button {
-  color: rgba(255, 255, 255, 0.6) !important;
+  color: var(--deck-muted) !important;
   opacity: 0.7;
   transition: opacity 0.2s;
 }
@@ -188,21 +157,5 @@
 }
 
 .Vue-Toastification__progress-bar {
-  background: rgba(255, 255, 255, 0.2) !important;
-}
-
-.Vue-Toastification__progress-bar--success {
-  background: rgba(34, 197, 94, 0.4) !important;
-}
-
-.Vue-Toastification__progress-bar--error {
-  background: rgba(239, 68, 68, 0.4) !important;
-}
-
-.Vue-Toastification__progress-bar--warning {
-  background: rgba(251, 146, 60, 0.4) !important;
-}
-
-.Vue-Toastification__progress-bar--info {
-  background: rgba(59, 130, 246, 0.4) !important;
+  background: color-mix(in srgb, var(--toast-accent) 54%, transparent) !important;
 }

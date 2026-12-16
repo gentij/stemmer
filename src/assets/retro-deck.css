@@ -1,0 +1,10 @@
+/* Shared palette for the deck, rear panel, and app-level notifications. */
+:root {
+  --deck-base: color-mix(in srgb, #222428 82%, var(--deck-housing));
+  --deck-panel: color-mix(in srgb, #1b1d21 89%, var(--deck-housing));
+  --deck-well: color-mix(in srgb, #101116 92%, var(--deck-housing));
+  --deck-key: color-mix(in srgb, #303137 77%, var(--deck-housing));
+  --deck-edge: color-mix(in srgb, #515057 72%, var(--deck-trim));
+  --deck-muted: color-mix(in srgb, #b9b8bd 77%, var(--deck-light));
+  --deck-ink: color-mix(in srgb, #f5f2ed 90%, var(--deck-light));
+}

@@ -1,73 +1,45 @@
 <template>
-  <div class="w-full space-y-4">
-    <div class="w-full grid grid-cols-1 md:grid-cols-2 gap-4">
+  <section
+    class="stem-mixer"
+    aria-labelledby="stem-mixer-heading"
+  >
+    <div class="mixer-faceplate">
+      <div class="mixer-heading">
+        <span class="brand-mark">ST–04</span>
+        <span id="stem-mixer-heading" class="mixer-title">TRACK MIXER</span>
+      </div>
+      <div class="mixer-status" aria-live="polite">
+        <span class="status-led" :class="{ active: stems.length > 0 }" aria-hidden="true" />
+        {{ stems.length }} {{ stems.length === 1 ? 'CHANNEL' : 'CHANNELS' }} READY
+      </div>
+    </div>
+
+    <div class="mixer-controls">
       <button
+        type="button"
         @click="handleMuteAll"
-        class="px-4 py-2 rounded-lg border-2 transition-all hover:scale-105 flex items-center justify-center gap-2 backdrop-blur-md shadow-xl"
-        :style="{
-          borderColor: `${theme.borderColor}`,
-          backgroundColor: allMuted ? `${theme.borderColor}60` : 'rgba(0, 0, 0, 0.85)',
-          boxShadow: `0 4px 12px rgba(0, 0, 0, 0.5), 0 0 8px ${theme.borderColor}40`,
-        }"
+        class="deck-button"
+        :class="{ active: allMuted }"
       >
-        <VolumeX
-          v-if="allMuted"
-          :size="18"
-          :style="{ color: theme.borderColor }"
-        />
-        <Volume2
-          v-else
-          :size="18"
-          :style="{ color: theme.borderColor }"
-        />
-        <span
-          class="text-xs font-mono font-semibold"
-          :style="{ color: theme.borderColor, textShadow: `0 1px 2px rgba(0, 0, 0, 0.8)` }"
-        >
-          {{ allMuted ? 'Unmute All' : 'Mute All' }}
-        </span>
+        <VolumeX v-if="allMuted" :size="16" aria-hidden="true" />
+        <Volume2 v-else :size="16" aria-hidden="true" />
+        {{ allMuted ? 'Unmute All' : 'Mute All' }}
       </button>
 
       <button
+        type="button"
         @click="handleToggleLock"
-        class="px-4 py-2 rounded-lg border-2 transition-all hover:scale-105 flex items-center justify-center gap-2 backdrop-blur-md shadow-xl"
-        :style="{
-          borderColor: volumesLocked ? theme.tapeAccent : theme.borderColor,
-          backgroundColor: volumesLocked ? `${theme.tapeAccent}70` : 'rgba(0, 0, 0, 0.85)',
-          boxShadow: volumesLocked 
-            ? `0 4px 12px rgba(0, 0, 0, 0.5), 0 0 12px ${theme.tapeAccent}60`
-            : `0 4px 12px rgba(0, 0, 0, 0.5), 0 0 8px ${theme.borderColor}40`,
-        }"
+        class="deck-button"
+        :class="{ active: volumesLocked }"
+        :aria-pressed="volumesLocked"
       >
-        <Lock
-          v-if="volumesLocked"
-          :size="18"
-          :style="{ 
-            color: theme.tapeAccent,
-            filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8))'
-          }"
-        />
-        <Unlock
-          v-else
-          :size="18"
-          :style="{ 
-            color: theme.borderColor,
-            filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8))'
-          }"
-        />
-        <span
-          class="text-xs font-mono font-semibold"
-          :style="{ 
-            color: volumesLocked ? theme.tapeAccent : theme.borderColor,
-            textShadow: `0 1px 2px rgba(0, 0, 0, 0.8)`
-          }"
-        >
-          {{ volumesLocked ? 'Locked' : 'Lock Volumes' }}
-        </span>
+        <Lock v-if="volumesLocked" :size="16" aria-hidden="true" />
+        <Unlock v-else :size="16" aria-hidden="true" />
+        Lock Volumes
       </button>
     </div>
 
-    <div class="w-full grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="channel-bank">
       <StemItem
         v-for="(stem, index) in stems"
         :key="stemKeys[index]"
@@ -76,7 +48,7 @@
         :stem-index="index"
       />
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -99,19 +71,17 @@ const props = withDefaults(defineProps<Props>(), {
 const stemsAudioStore = useStemsAudioStore();
 const { stems: stemsState, volumesLocked } = storeToRefs(stemsAudioStore);
 
-const stems = computed(() => [
-  { ...stemsState.value.vocals, volume: stemsState.value.vocals.volume * 100, color: "" },
-  { ...stemsState.value.drums, volume: stemsState.value.drums.volume * 100, color: "" },
-  { ...stemsState.value.bass, volume: stemsState.value.bass.volume * 100, color: "" },
-  { ...stemsState.value.other, volume: stemsState.value.other.volume * 100, color: "" },
-]);
+const stems = computed(() => stemsAudioStore.activeStemIds.map((id) => {
+  const stem = stemsState.value[id];
+  return { ...stem, volume: stem.volume * 100, color: "" };
+}));
 
 const stemKeys = computed(() => 
-  stems.value.map(stem => `${stem.id}-${stemsState.value[stem.id as keyof typeof stemsState.value]?.audio?.src || 'no-audio'}`)
+  stems.value.map(stem => `${stem.id}-${stem.audio?.src || 'no-audio'}`)
 );
 
 const allMuted = computed(() => {
-  return Object.values(stemsState.value).every((stem) => stem.muted);
+  return stems.value.length > 0 && stems.value.every((stem) => stem.muted);
 });
 
 function handleMuteAll() {
@@ -122,3 +92,132 @@ function handleToggleLock() {
   stemsAudioStore.toggleVolumesLocked();
 }
 </script>
+
+<style scoped>
+.stem-mixer {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  color: var(--deck-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: transparent;
+}
+
+.mixer-faceplate,
+.mixer-controls,
+.channel-bank {
+  display: flex;
+}
+
+.mixer-faceplate {
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 3px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--deck-light) 28%, transparent);
+}
+
+.mixer-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+}
+
+.brand-mark {
+  color: var(--deck-accent);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+
+.mixer-title {
+  overflow: hidden;
+  color: var(--deck-light);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mixer-status {
+  flex: 0 0 auto;
+  color: var(--deck-muted);
+  font-size: 0.57rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.status-led {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  background: #555;
+  border-radius: 50%;
+}
+
+.status-led.active {
+  background: var(--deck-accent);
+  box-shadow: 0 0 7px var(--deck-accent);
+}
+
+.mixer-controls {
+  justify-content: flex-end;
+  gap: 7px;
+  padding: 8px 0;
+}
+
+.deck-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 27px;
+  padding: 4px 9px;
+  color: var(--deck-ink);
+  border: 1px solid var(--deck-edge);
+  border-radius: 3px;
+  background: var(--deck-key);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  font: 700 .66rem ui-monospace, monospace;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.deck-button:hover,
+.deck-button:focus-visible {
+  border-color: var(--deck-accent);
+}
+
+.deck-button:active {
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.55);
+  transform: translateY(1px);
+}
+
+.deck-button.active {
+  color: var(--deck-accent);
+  background: color-mix(in srgb, var(--deck-accent) 12%, var(--deck-well));
+}
+
+.channel-bank {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (max-width: 560px) {
+  .channel-bank {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 380px) {
+  .mixer-faceplate {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+</style>

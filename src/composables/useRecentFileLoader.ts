@@ -1,60 +1,48 @@
 import { basename, join } from "@tauri-apps/api/path";
-import { readFile } from "@tauri-apps/plugin-fs";
 import { useAudioCoreStore } from "@/stores/audio-core.store";
 import { useSplitterToolStore } from "@/stores/splitter-tool.store";
-import { useStemsAudioStore } from "@/stores/stems-audio.store";
 import { useSettingsStore } from "@/stores/settings.store";
-import { useRecentFiles } from "./useRecentFiles";
+import { STEM_IDS } from "@/types/extraction";
+import type { RecentFile } from "./useRecentFiles";
 import { useToast } from "./useToast";
 
 export function useRecentFileLoader() {
-  const audioStore = useAudioCoreStore();
   const splitterStore = useSplitterToolStore();
-  const stemsAudioStore = useStemsAudioStore();
+  const audioStore = useAudioCoreStore();
   const settingsStore = useSettingsStore();
-  const { removeRecentFile } = useRecentFiles();
   const toast = useToast();
 
-  async function loadRecentFile(recentFile: { path: string; outputPath?: string }): Promise<boolean> {
+  async function loadRecentFile(file: RecentFile, canOpen: () => boolean): Promise<boolean> {
     try {
-      const inputFileName = await basename(recentFile.path);
-      const inputFileStem = inputFileName.replace(/\.[^/.]+$/, "");
-      
-      let expectedOutputPath: string;
-      if (recentFile.outputPath) {
-        expectedOutputPath = recentFile.outputPath;
-      } else {
-        const baseOutputDir = settingsStore.outputDirectory;
-        expectedOutputPath = await join(baseOutputDir, inputFileStem);
+      let outputPath = file.outputPath;
+      let stems = file.stems;
+      if (!stems) {
+        // Only older entries lack explicit paths. Construct their four
+        // original filenames without opening or requiring the source audio.
+        const inputName = await basename(file.path);
+        const extensionStart = inputName.lastIndexOf(".");
+        const inputStem = extensionStart > 0 ? inputName.slice(0, extensionStart) : inputName;
+        outputPath ||= await join(settingsStore.outputDirectory, inputStem);
+        stems = await Promise.all(STEM_IDS.map(async (stem) => ({
+          stem,
+          path: await join(outputPath, `${inputStem}_${stem}.wav`),
+        })));
       }
-      
-      const testStemPath = await join(expectedOutputPath, `${inputFileStem}_vocals.wav`);
-      
-      try {
-        await readFile(testStemPath);
-        
-        splitterStore.resetProgress();
-        splitterStore.outputPath = expectedOutputPath;
-        await audioStore.loadFileFromPath(recentFile.path);
-        
-        await stemsAudioStore.loadStems();
-        
-        splitterStore.status = "finished";
-        
-        return true;
-      } catch {
-        removeRecentFile(recentFile.path);
-        return false;
-      }
+
+      if (!canOpen() || splitterStore.isProcessing) return false;
+      splitterStore.resetProgress();
+      audioStore.reset();
+      audioStore.audioPath = file.path;
+      splitterStore.outputPath = outputPath;
+      splitterStore.result = { outputPath, stems, range: file.range ?? null };
+      splitterStore.status = "finished";
+      return true;
     } catch (error) {
-      toast.error('Failed to load recent file. It may have been moved or deleted.');
-      removeRecentFile(recentFile.path);
+      console.error("Failed to load recent file:", error);
+      if (canOpen()) toast.error("Could not locate the exported stems.");
       return false;
     }
   }
 
-  return {
-    loadRecentFile,
-  };
+  return { loadRecentFile };
 }
-

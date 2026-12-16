@@ -1,18 +1,15 @@
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { retroCassetteThemes, getThemeById } from "@/constants/retro/cassete";
-import type { CassetteTheme } from "@/types/retro/cassete.interface";
 
 const STORAGE_KEY = "retro-cassette-theme";
+const currentThemeId = ref(getThemeById(localStorage.getItem(STORAGE_KEY) ?? "").id);
+const currentTheme = computed(() => getThemeById(currentThemeId.value));
 
 export function useRetroCassetteTheme() {
-  const savedThemeId = localStorage.getItem(STORAGE_KEY) || "purple-dream";
-  const currentThemeId = ref(savedThemeId);
-  const currentTheme = ref<CassetteTheme>(getThemeById(currentThemeId.value));
-
   function selectTheme(themeId: string) {
-    currentThemeId.value = themeId;
-    currentTheme.value = getThemeById(themeId);
-    localStorage.setItem(STORAGE_KEY, themeId);
+    const id = getThemeById(themeId).id;
+    currentThemeId.value = id;
+    localStorage.setItem(STORAGE_KEY, id);
   }
 
   return {

@@ -48,16 +48,13 @@
         :style="{ backgroundColor: theme.tapeAccent }"
       ></div>
 
-      <!-- Yellow Tape Bottom -->
-      <img
-        class="w-full h-[47%] absolute bottom-0"
-        :src="theme.tapeBottomImage"
-        alt=""
-      />
+      <div class="tape-label w-full h-[47%] absolute bottom-0">
+        <img class="size-full object-cover" :src="theme.tapeBottomImage" alt="" />
+      </div>
 
       <!-- Control Panel -->
       <div
-        class="absolute top-[30%] left-[16%] w-[68%] h-[40%] rounded-full border-2 flex items-center justify-center px-3 gap-3"
+        class="absolute top-[30%] left-[16%] w-[68%] h-[40%] rounded-full border-2 flex items-center justify-evenly"
         :style="{
           borderColor: theme.controlBorder,
           backgroundColor: theme.controlBg,
@@ -65,12 +62,7 @@
       >
         <CassetteReel :theme="theme" :is-playing="isPlaying" :is-skipping="isSkipping" />
 
-        <CassetteControls
-          :is-playing="isPlaying"
-          @toggle="$emit('toggle')"
-          @back="$emit('back')"
-          @forward="$emit('forward')"
-        />
+        <div class="w-[36%] h-[23%] rounded-sm border border-white/25 bg-black/60 shadow-inner"></div>
 
         <CassetteReel :theme="theme" :is-playing="isPlaying" :is-skipping="isSkipping" />
       </div>
@@ -81,9 +73,13 @@
 <script setup lang="ts">
 import type { CassetteTheme } from "@/types/retro/cassete.interface";
 import CassetteReel from "./CassetteReel.vue";
-import CassetteControls from "./CassetteControls.vue";
-
 defineProps<{ theme: CassetteTheme; isPlaying: boolean; isSkipping?: boolean }>();
-
-defineEmits<{ (e: "toggle"): void; (e: "back"): void; (e: "forward"): void }>();
 </script>
+
+<style scoped>
+.tape-label {
+  isolation: isolate;
+  background: linear-gradient(100deg, var(--deck-accent), color-mix(in srgb, var(--deck-accent) 55%, var(--deck-housing)));
+}
+.tape-label img { mix-blend-mode: soft-light; opacity: .55; }
+</style>
