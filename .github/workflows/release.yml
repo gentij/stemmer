@@ -13,38 +13,25 @@ jobs:
       contents: write
     outputs:
       release_id: ${{ steps.create.outputs.release_id }}
-      version: ${{ steps.vars.outputs.version }}
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Derive version from tag
-        id: vars
+      - name: Validate tag and render release notes
         shell: bash
         run: |
-          TAG="${GITHUB_REF_NAME}"          # e.g. v0.1.0
-          VERSION="${TAG#v}"               # -> 0.1.0
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Render release notes from RELEASE_TEMPLATE.md
-        id: notes
-        shell: bash
-        run: |
-          VERSION="${{ steps.vars.outputs.version }}"
-          TEMPLATE_PATH=".github/RELEASE_TEMPLATE.md"
-
-          if [ ! -f "$TEMPLATE_PATH" ]; then
-            echo "Release template not found at $TEMPLATE_PATH"
-            echo "Files in .github:"
-            ls -la .github || true
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a tag of the form vX.Y.Z" >&2
+            exit 1
+          fi
+          VERSION="${GITHUB_REF_NAME#v}"
+          APP_VERSION="$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')"
+          if [ "$VERSION" != "$APP_VERSION" ]; then
+            echo "Tag version $VERSION does not match app version $APP_VERSION" >&2
             exit 1
           fi
 
-          sed "s/X\.Y\.Z/${VERSION}/g" "$TEMPLATE_PATH" > RELEASE_NOTES.md
-
-          echo "notes<<EOF" >> "$GITHUB_OUTPUT"
-          cat RELEASE_NOTES.md >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
+          sed "s/X\.Y\.Z/${VERSION}/g" .github/RELEASE_TEMPLATE.md > RELEASE_NOTES.md
 
       - name: Create (or update) release
         id: create
@@ -54,17 +41,36 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           TITLE="Stemmer ${TAG}"
+          export RELEASE_TAG="$TAG"
+
+          release_id() {
+            local ids
+            ids="$(gh api --paginate \
+              "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+              --jq '.[] | select(.tag_name == env.RELEASE_TAG) | .id')"
+            if [ "$(printf '%s\n' "$ids" | sed '/^$/d' | wc -l | tr -d ' ')" -ne 1 ]; then
+              echo "Expected exactly one REST release id for tag $RELEASE_TAG" >&2
+              exit 1
+            fi
+            printf '%s\n' "$ids"
+          }
 
           # If release already exists, fetch its id; otherwise create it.
           if gh release view "$TAG" --json id >/dev/null 2>&1; then
-            RID="$(gh release view "$TAG" --json id -q .id)"
+            IS_DRAFT="$(gh release view "$TAG" --json isDraft -q .isDraft)"
+            if [ "$IS_DRAFT" != "true" ]; then
+              echo "Release $TAG already exists and is public; refusing to mutate it." >&2
+              exit 1
+            fi
             gh release edit "$TAG" --title "$TITLE" --notes-file RELEASE_NOTES.md
           else
             gh release create "$TAG" \
               --title "$TITLE" \
-              --notes-file RELEASE_NOTES.md
-            RID="$(gh release view "$TAG" --json id -q .id)"
+              --notes-file RELEASE_NOTES.md \
+              --draft \
+              --verify-tag
           fi
+          RID="$(release_id)"
 
           echo "release_id=$RID" >> "$GITHUB_OUTPUT"
 
@@ -128,6 +134,55 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           releaseId: ${{ needs.create_release.outputs.release_id }}
+          releaseDraft: true
           tagName: ${{ github.ref_name }}
           releaseName: Stemmer ${{ github.ref_name }}
           args: ${{ matrix.args }}
+
+      - name: Verify uploaded macOS DMG
+        if: matrix.platform == 'macos-latest'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TARGET_DIR="$(cargo metadata --no-deps --format-version 1 \
+            --manifest-path src-tauri/Cargo.toml |
+            node -e '
+              let input = "";
+              process.stdin.on("data", chunk => input += chunk);
+              process.stdin.on("end", () => {
+                process.stdout.write(JSON.parse(input).target_directory);
+              });
+            ')"
+          DMG_DIR="$TARGET_DIR/aarch64-apple-darwin/release/bundle/dmg"
+          DMGS=()
+          while IFS= read -r DMG_PATH; do
+            DMGS[${#DMGS[@]}]="$DMG_PATH"
+          done < <(find "$DMG_DIR" -maxdepth 1 -type f -name '*.dmg' -print | sort)
+          if [ "${#DMGS[@]}" -ne 1 ]; then
+            echo "Expected exactly one DMG in $DMG_DIR, found ${#DMGS[@]}" >&2
+            printf '%s\n' "${DMGS[@]}" >&2
+            exit 1
+          fi
+
+          DMG="${DMGS[0]}"
+          DMG_NAME="$(basename "$DMG")"
+          LOCAL_SHA256="$(shasum -a 256 "$DMG" | awk '{print $1}')"
+          REMOTE_DIGEST="$(gh release view "$GITHUB_REF_NAME" --json assets \
+            --jq ".assets[] | select(.name == \"$DMG_NAME\") | .digest")"
+          REMOTE_SHA256="${REMOTE_DIGEST#sha256:}"
+
+          if [ -z "$REMOTE_SHA256" ]; then
+            echo "Uploaded asset $DMG_NAME has no GitHub SHA-256 digest" >&2
+            exit 1
+          fi
+          if [ "$LOCAL_SHA256" != "$REMOTE_SHA256" ]; then
+            echo "Uploaded DMG digest differs from the local artifact" >&2
+            echo "local:  $LOCAL_SHA256"
+            echo "remote: $REMOTE_SHA256"
+            exit 1
+          fi
+
+          "$GITHUB_WORKSPACE/scripts/verify-macos-dmg.sh" "$DMG"
